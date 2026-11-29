@@ -1,0 +1,53 @@
+# https://taskfile.dev: one entry point for every language in the repo.
+version: "3"
+
+dotenv: [".env"]
+
+vars:
+  COMPOSE: docker compose -f infra/docker/compose.yaml
+
+tasks:
+  default:
+    cmds: [task --list]
+
+  setup:
+    desc: Install toolchains' dependencies and git hooks
+    cmds:
+      - cmd: uv sync --all-packages
+        ignore_error: true
+      - cmd: pnpm install
+        ignore_error: true
+      - cmd: lefthook install
+        ignore_error: true
+
+  up:
+    desc: Start the local stack
+    cmds: ["{{.COMPOSE}} up -d"]
+
+  down:
+    desc: Stop the local stack
+    cmds: ["{{.COMPOSE}} down"]
+
+  logs:
+    desc: Tail local stack logs
+    cmds: ["{{.COMPOSE}} logs -f --tail=100"]
+
+  lint:
+    desc: Lint everything
+    cmds:
+      - cmd: uv run ruff check .
+        ignore_error: true
+      - cmd: pnpm turbo run lint
+        ignore_error: true
+
+  test:
+    desc: Run all tests
+    cmds:
+      - cmd: uv run pytest -q
+        ignore_error: true
+      - cmd: pnpm turbo run test
+        ignore_error: true
+
+  github:setup:
+    desc: One-time GitHub repo configuration (labels, milestones, environments, ruleset)
+    cmds: [bash scripts/setup-github.sh]

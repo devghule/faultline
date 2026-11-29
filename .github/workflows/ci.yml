@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect:
+    name: Detect toolchains
+    runs-on: ubuntu-latest
+    outputs:
+      python: ${{ steps.d.outputs.python }}
+      node: ${{ steps.d.outputs.node }}
+      go: ${{ steps.d.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: d
+        run: |
+          { [ -f pyproject.toml ] && echo python=true || echo python=false; } >> "$GITHUB_OUTPUT"
+          { [ -f pnpm-lock.yaml ] && echo node=true || echo node=false; } >> "$GITHUB_OUTPUT"
+          if find target-system -name go.mod -print -quit | grep -q .; then
+            echo go=true >> "$GITHUB_OUTPUT"
+          else
+            echo go=false >> "$GITHUB_OUTPUT"
+          fi
+
+  repo-hygiene:
+    name: Repo hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint GitHub Actions workflows
+        uses: raven-actions/actionlint@v2
+      - name: Fail on committed .env files
+        run: |
+          if git ls-files | grep -E '(^|/)\.env$'; then
+            echo "::error::.env file committed"; exit 1
+          fi
+
+  python:
+    name: Python (Faultline)
+    needs: detect
+    if: needs.detect.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy apps
+      - run: uv run pytest -q
+
+  node:
+    name: Node (web, inventory-service)
+    needs: detect
+    if: needs.detect.outputs.node == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run lint typecheck test build
+
+  go:
+    name: Go (target services)
+    needs: detect
+    if: needs.detect.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Vet and test each module
+        run: |
+          find target-system -name go.mod -print0 | while IFS= read -r -d '' f; do
+            mod="$(dirname "$f")"
+            echo "== $mod"
+            (cd "$mod" && go vet ./... && go test ./...)
+          done
+
+  ci-ok:
+    name: ci-ok
+    runs-on: ubuntu-latest
+    needs: [detect, repo-hygiene, python, node, go]
+    if: always()
+    steps:
+      - name: All required jobs passed or were skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -e 'to_entries | all(.value.result == "success" or .value.result == "skipped")'

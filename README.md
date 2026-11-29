@@ -1,0 +1,101 @@
+# Faultline
+
+> An AI incident-triage copilot for on-call engineers. When alerts fire, Faultline groups them, gathers the related metrics, logs, traces and deploys, and returns **ranked root-cause hypotheses — each backed by evidence**. A human always makes the call.
+
+![status](https://img.shields.io/badge/status-M0%20foundation-blue)
+![license](https://img.shields.io/badge/license-MIT-green)
+<!-- CI badge: ![CI](https://github.com/devghule/faultline/actions/workflows/ci.yml/badge.svg) -->
+
+---
+
+## The problem
+
+When a distributed system fails, everything looks broken at once. On-call engineers jump between dashboards, logs, traces and deploy history, and most of the incident goes into **finding** the cause rather than fixing it.
+
+## What Faultline does
+
+1. **Groups** an alert flood into one incident.
+2. **Collects** the metrics, logs, traces and deploys from that time window.
+3. **Builds a timeline** and a service dependency graph from traces.
+4. **Investigates** with a read-only AI agent under strict query and token budgets.
+5. **Ranks root-cause hypotheses**, and every claim must cite real evidence. Unsupported claims are dropped.
+6. **Hands over** to the engineer. Faultline never restarts, rolls back or changes anything by itself.
+
+## How we know it works
+
+Faultline is evaluated against a **Chaos Lab** that injects known faults into a real multi-service target system, so every incident has ground truth.
+
+| Metric | Result |
+|---|---|
+| Top-1 root-cause accuracy | _TBD (M4)_ |
+| Top-3 root-cause accuracy | _TBD (M4)_ |
+| Statistical baseline (top-1) | _TBD (M4)_ |
+| Unsupported-claim rate | _TBD (M4)_ |
+| Median time to first hypothesis | _TBD (M4)_ |
+
+See [`docs/evals/`](docs/evals/) for the methodology.
+
+## Architecture
+
+```
+target-system (Go, NestJS, Python + RabbitMQ, Postgres, Redis)
+        │  OpenTelemetry
+        ▼
+observability (Prometheus, Loki, Tempo, Grafana) ──alert webhook──▶ Faultline API
+                                                                     │
+                                          Procrastinate jobs (Postgres)
+                                                                     ▼
+                                     Investigator (own LLM layer + LangGraph)
+                                                                     ▼
+                                                 Incident UI (React + Vite)
+Chaos Lab ──injects faults──▶ target-system
+```
+
+Details: [`docs/architecture.md`](docs/architecture.md) · Decisions: [`docs/adr/`](docs/adr/)
+
+## Tech stack
+
+| Area | Choice |
+|---|---|
+| Faultline backend | Python, FastAPI, Pydantic, SQLAlchemy 2.0, Alembic |
+| Job queue | Procrastinate (Postgres-backed) |
+| Database | PostgreSQL + pgvector |
+| AI | Own provider layer (budgets, fallback, guardrails, tracing) + LangGraph orchestration |
+| LLM providers | Gemini, Groq, OpenRouter (free tiers) |
+| Target system | Go ×2, NestJS ×1, Python ×1, RabbitMQ, Postgres, Redis |
+| Observability | OpenTelemetry, Prometheus, Loki, Tempo, Grafana |
+| Frontend | React, Vite, TanStack Query |
+| Chaos | Own fault endpoints + Toxiproxy → Chaos Mesh |
+| Infra | Docker Compose, k3s, Helm, Terraform (Oracle Cloud Always Free), Argo CD |
+| Tooling | uv, pnpm + Turborepo, Taskfile, pytest, Vitest, Testcontainers, k6 |
+
+## Quickstart
+
+_Available from M0 completion._
+
+```bash
+cp .env.example .env
+task up        # starts the local stack via docker compose
+```
+
+## Repository layout
+
+```
+apps/            Faultline: api, investigator, web
+target-system/   The system Faultline watches
+chaos-lab/       Fault injection scenarios
+evals/           Benchmark harness, golden incidents, reports
+packages/        Shared schemas and contracts
+observability/   Prometheus rules, Grafana dashboards, collector config
+infra/           docker, terraform, helm
+docs/            architecture, adr, runbooks, evals, postmortems
+scripts/         Dev and repo automation
+```
+
+## Roadmap
+
+See [`ROADMAP.md`](ROADMAP.md) and the [milestones](https://github.com/devghule/faultline/milestones).
+
+## License
+
+[MIT](LICENSE)
