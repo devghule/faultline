@@ -1,3 +1,26 @@
+import { metrics } from "@opentelemetry/api";
+
+/**
+ * Failed outgoing calls, counted by the client itself. The OTel undici instrumentation records a
+ * call cut off by our own timeout (an abort) as if it succeeded, with no error type, so timeouts
+ * would be invisible in http.client.request.duration. This counter fills that gap.
+ */
+const clientFailures = metrics
+  .getMeter("service-kit")
+  .createCounter("http.client.request.failures", {
+    description: "Outgoing HTTP calls that timed out, failed at the network level, or returned 5xx",
+  });
+
+function recordFailure(url: string, errorType: string): void {
+  let host = "unknown";
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    // keep "unknown"
+  }
+  clientFailures.add(1, { "server.address": host, "error.type": errorType });
+}
+
 export class HttpError extends Error {
   constructor(
     readonly status: number,
@@ -70,12 +93,17 @@ export async function requestJson<T>(url: string, opts: RequestOptions = {}): Pr
       });
     } catch (err) {
       lastError = err;
+      recordFailure(
+        url,
+        err instanceof Error && err.name === "TimeoutError" ? "timeout" : "network",
+      );
       continue; // network error or timeout: retry
     }
 
     const text = await response.text();
     const parsed: unknown = text ? safeJson(text) : undefined;
     if (response.ok) return parsed as T;
+    if (response.status >= 500) recordFailure(url, String(response.status));
     if (RETRYABLE_STATUS.has(response.status) && attempt < retries) {
       lastError = new HttpError(
         response.status,
