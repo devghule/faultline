@@ -140,5 +140,44 @@ retry "notification-worker sent the notification" notification_sent
 retry "RabbitMQ queue depth in Prometheus" queue_metrics
 if gateway_sends_nothing >/dev/null; then pass "gateway mock sends no telemetry (black box)"; else fail "gateway mock sent telemetry"; fi
 
+# ---------------------------------------------------------------- fault switches
+CHAOS_TOKEN="${CHAOS_TOKEN:-local-dev-chaos-token}"
+chaos() { curl -sS -o /tmp/chaos.json -w '%{http_code}' -X "$1" "http://localhost:$2/chaos/faults${4:-}" \
+            -H "x-chaos-token: $CHAOS_TOKEN" -H 'content-type: application/json' ${3:+-d "$3"}; }
+
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8082/chaos/faults -d '{}')
+[ "$code" = "401" ] && pass "fault API rejects requests without the token" || fail "fault API without token: $code"
+
+[ "$(chaos POST 8082 '{"type":"error_rate","params":{"ratio":1,"status":503},"duration_s":60}')" = "201" ] \
+  || fail "could not activate error_rate on payment-service: $(cat /tmp/chaos.json)"
+fault_id=$(jq -r .id /tmp/chaos.json)
+expect_status 503 POST "http://localhost:8081/orders" '{"customerId":"smoke-2","items":[{"sku":"SKU-1008","qty":1}]}'
+[ "$(chaos DELETE 8082 '' "/$fault_id")" = "204" ] || fail "could not stop fault"
+expect_status 201 POST "http://localhost:8081/orders" '{"customerId":"smoke-2","items":[{"sku":"SKU-1008","qty":1}]}'
+pass "error_rate on payment-service turns orders into 503s, and stopping it recovers"
+
+[ "$(chaos POST 8083 '{"type":"latency","params":{"ms":600,"path_prefix":"/reservations"},"duration_s":60}')" = "201" ] \
+  || fail "could not activate latency: $(cat /tmp/chaos.json)"
+fault_id=$(jq -r .id /tmp/chaos.json)
+took=$(curl -s -o /dev/null -w '%{time_total}' -X POST -H 'content-type: application/json' \
+  -d '{"customerId":"smoke-2","items":[{"sku":"SKU-1008","qty":1}]}' http://localhost:8081/orders)
+chaos DELETE 8083 '' "/$fault_id" >/dev/null
+awk -v t="$took" 'BEGIN { exit !(t >= 0.6) }' && pass "latency on inventory-service slows orders (${took}s)" \
+  || fail "latency not visible in order time (${took}s)"
+
+# Ground-truth isolation: nothing in any backend may mention the fault switches.
+no_chaos_spans() {
+  curl -fsS -G http://localhost:3200/api/search --data-urlencode 'q={span.url.path =~ "/chaos.*"}' \
+    | jq -e '.traces | length == 0'
+}
+no_chaos_logs() {
+  curl -fsS -G http://localhost:3100/loki/api/v1/query_range \
+    --data-urlencode 'query={service_namespace="target"} |~ "(?i)chaos|fault"' --data-urlencode "since=30m" \
+    | jq -e '.data.result | length == 0'
+}
+sleep 10 # let batches flush
+if no_chaos_spans >/dev/null; then pass "no spans for /chaos"; else fail "found spans for /chaos"; fi
+if no_chaos_logs >/dev/null; then pass "no log line mentions chaos or faults"; else fail "logs mention chaos/faults"; fi
+
 echo "--- memory use"
 docker stats --no-stream --format '{{.Name}}\t{{.MemUsage}}' | sort

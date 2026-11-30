@@ -12,6 +12,9 @@ x-service: &service
 
 x-otel-env: &otel-env
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+  # Fault switches (ADR 0006): development only, never in production.
+  CHAOS_ENABLED: "true"
+  CHAOS_TOKEN: ${CHAOS_TOKEN:-local-dev-chaos-token}
   SERVICE_NAMESPACE: target
   DEPLOYMENT_ENV: development
   LOG_LEVEL: ${LOG_LEVEL:-info}
@@ -97,6 +100,8 @@ services:
     environment:
       SERVICE_VERSION: ${NOTIFICATION_WORKER_VERSION:-1.0.0}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      CHAOS_ENABLED: "true"
+      CHAOS_TOKEN: ${CHAOS_TOKEN:-local-dev-chaos-token}
       DEPLOYMENT_ENV: development
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
     ports:
@@ -156,6 +161,8 @@ services:
     environment:
       PORT: 8085
       OTEL_SDK_DISABLED: "true"
+      CHAOS_ENABLED: "true"
+      CHAOS_TOKEN: ${CHAOS_TOKEN:-local-dev-chaos-token}
       LOG_LEVEL: warn
       GATEWAY_LATENCY_MS: ${GATEWAY_LATENCY_MS:-80}
       GATEWAY_DECLINE_RATE: ${GATEWAY_DECLINE_RATE:-0.03}

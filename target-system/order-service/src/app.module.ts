@@ -1,6 +1,11 @@
 import { fileURLToPath } from "node:url";
 
-import { HealthModule, postgresHealthCheck, runMigrations } from "@faultline/service-kit";
+import {
+  ChaosModule,
+  HealthModule,
+  postgresHealthCheck,
+  runMigrations,
+} from "@faultline/service-kit";
 import { Inject, Module, type OnModuleInit } from "@nestjs/common";
 import type pg from "pg";
 
@@ -15,6 +20,7 @@ export const MIGRATIONS_DIR = fileURLToPath(new URL("../migrations", import.meta
 
 @Module({
   imports: [
+    ChaosModule.register({ useFactory: () => ({ supported: ["latency", "error_rate"] }) }),
     InfraModule,
     // Readiness depends on Postgres only. If RabbitMQ is down, orders still succeed and events
     // wait in the outbox (visible as outbox.backlog), which is exactly the degraded mode we want.

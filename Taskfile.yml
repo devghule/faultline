@@ -74,6 +74,25 @@ tasks:
     desc: End-to-end check of the target system and its telemetry
     cmds: [bash scripts/ci/target-smoke.sh]
 
+  chaos:on:
+    desc: 'Switch a fault on, e.g. task chaos:on SERVICE=payment-service TYPE=error_rate PARAMS=''{"ratio":0.5}'''
+    cmds:
+      [
+        'bash scripts/chaos.sh on {{.SERVICE}} {{.TYPE}} ''{{.PARAMS | default "{}"}}'' {{.DURATION | default 300}}',
+      ]
+    requires:
+      vars: [SERVICE, TYPE]
+
+  chaos:off:
+    desc: Switch a fault off (task chaos:off SERVICE=... ID=...)
+    cmds: ["bash scripts/chaos.sh off {{.SERVICE}} {{.ID}}"]
+    requires:
+      vars: [SERVICE, ID]
+
+  chaos:list:
+    desc: List active faults on every service
+    cmds: [bash scripts/chaos.sh list]
+
   all:up:
     desc: Start observability, target system and Faultline
     cmds:

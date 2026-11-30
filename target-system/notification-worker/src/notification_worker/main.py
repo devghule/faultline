@@ -4,6 +4,7 @@ import signal
 
 from aiohttp import web
 
+from notification_worker.chaos import FaultRegistry
 from notification_worker.health import create_app
 from notification_worker.sender import SimulatedSender
 from notification_worker.settings import get_settings
@@ -18,8 +19,9 @@ async def serve() -> None:
     configure_logging(settings)
     providers = start_telemetry(settings)
 
-    worker = NotificationWorker(settings, SimulatedSender(settings.send_latency_ms))
-    runner = web.AppRunner(create_app(lambda: worker.ready), access_log=None)
+    faults = FaultRegistry()
+    worker = NotificationWorker(settings, SimulatedSender(settings.send_latency_ms, faults))
+    runner = web.AppRunner(create_app(lambda: worker.ready, faults), access_log=None)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", settings.port).start()  # noqa: S104 (container port)
     await worker.start()

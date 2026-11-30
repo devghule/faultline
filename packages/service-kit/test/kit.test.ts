@@ -41,3 +41,16 @@ describe("ZodValidationPipe", () => {
     expect(() => pipe.transform({ qty: -1 })).toThrow(/Validation failed/);
   });
 });
+
+describe("PinoNestLogger", () => {
+  it("drops Nest startup lines that mention the fault-switch routes", async () => {
+    const { PinoNestLogger } = await import("../src/index.js");
+    const lines: string[] = [];
+    const fake = { info: (_: unknown, msg: string) => lines.push(msg) } as never;
+    const nest = new PinoNestLogger(fake);
+    nest.log("Mapped {/chaos/faults, POST} route", "RouterExplorer");
+    nest.log("ChaosModule dependencies initialized", "InstanceLoader");
+    nest.log("Mapped {/orders, POST} route", "RouterExplorer");
+    expect(lines).toEqual(["Mapped {/orders, POST} route"]);
+  });
+});

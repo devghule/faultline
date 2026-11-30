@@ -30,6 +30,8 @@ beforeAll(async () => {
     REDIS_URL: deps.redisUrl,
     RESTOCK_INTERVAL_SECONDS: "0",
     DB_POOL_MAX: "20",
+    CHAOS_ENABLED: "true",
+    CHAOS_TOKEN: "test-chaos-token-123",
   });
 }, 120_000);
 
@@ -100,6 +102,49 @@ describe("inventory-service", () => {
     await http().get("/reservations/bad-sku").expect(404); // rolled back
     await http().post("/reservations").send({ orderId: "", items: [] }).expect(400);
   });
+});
+
+describe("database faults (real Postgres)", () => {
+  const chaos = () => http().post("/chaos/faults").set("x-chaos-token", "test-chaos-token-123");
+  const stop = (id: string) =>
+    http().delete(`/chaos/faults/${id}`).set("x-chaos-token", "test-chaos-token-123").expect(204);
+  const timed = async (fn: () => Promise<unknown>): Promise<number> => {
+    const t = Date.now();
+    await fn();
+    return Date.now() - t;
+  };
+
+  it("slow_query: lock contention makes writes to the table wait", async () => {
+    const fault = await chaos()
+      .send({ type: "slow_query", params: { table: "items", hold_ms: 700 }, duration_s: 30 })
+      .expect(201);
+    await new Promise((r) => setTimeout(r, 150)); // let the side connection take the lock
+    const slow = await timed(() =>
+      http()
+        .post("/reservations")
+        .send({ orderId: "slow-1", items: [{ sku: "SKU-1003", qty: 1 }] })
+        .expect(201),
+    );
+    expect(slow).toBeGreaterThanOrEqual(250);
+    await stop(String(fault.body.id));
+    const fast = await timed(() =>
+      http()
+        .post("/reservations")
+        .send({ orderId: "slow-2", items: [{ sku: "SKU-1003", qty: 1 }] })
+        .expect(201),
+    );
+    expect(fast).toBeLessThan(250);
+  });
+
+  it("pool_exhaustion: requests fail once every connection is held", async () => {
+    const fault = await chaos()
+      .send({ type: "pool_exhaustion", params: { connections: 20 }, duration_s: 30 })
+      .expect(201);
+    await new Promise((r) => setTimeout(r, 300));
+    await http().get("/reservations/slow-1").expect(500); // waits for the 2 s acquire timeout
+    await stop(String(fault.body.id));
+    await http().get("/reservations/slow-1").expect(200);
+  }, 15_000);
 });
 
 describe("inventory-service with Redis down", () => {
