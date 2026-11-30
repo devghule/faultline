@@ -71,11 +71,14 @@ Details: [`docs/architecture.md`](docs/architecture.md) · Decisions: [`docs/adr
 
 ## Quickstart
 
-_Available from M0 completion._
+Requires Docker, [uv](https://docs.astral.sh/uv/), [Task](https://taskfile.dev) and, for the UI, Node 22 + pnpm.
 
 ```bash
 cp .env.example .env
-task up        # starts the local stack via docker compose
+task up          # builds and starts Postgres (pgvector) + Faultline API, waits until healthy
+curl localhost:8000/healthz
+task py:check    # ruff, mypy strict, pytest (same as CI)
+task down        # stop (task reset also deletes data)
 ```
 
 ## Repository layout

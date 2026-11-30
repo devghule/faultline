@@ -94,10 +94,38 @@ jobs:
             (cd "$mod" && go vet ./... && go test ./...)
           done
 
+  stack-smoke:
+    name: Local stack smoke test
+    needs: [detect, python]
+    if: needs.detect.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and start the stack
+        run: docker compose -f infra/docker/compose.yaml up -d --build --wait --wait-timeout 180
+      - name: API is healthy
+        run: curl -fsS http://localhost:8000/healthz | tee /dev/stderr | jq -e '.status == "ok"'
+      - name: Postgres extensions are installed
+        run: |
+          exts=$(docker compose -f infra/docker/compose.yaml exec -T faultline-db \
+            psql -U faultline -tAc "select string_agg(extname, ',' order by extname) from pg_extension")
+          echo "extensions: $exts"
+          [[ "$exts" == *vector* && "$exts" == *pg_trgm* ]]
+      - name: Container runs as non-root
+        run: |
+          user=$(docker compose -f infra/docker/compose.yaml exec -T faultline-api id -un)
+          echo "user: $user"; [ "$user" = "app" ]
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f infra/docker/compose.yaml logs --no-color
+      - name: Tear down
+        if: always()
+        run: docker compose -f infra/docker/compose.yaml down -v
+
   ci-ok:
     name: ci-ok
     runs-on: ubuntu-latest
-    needs: [detect, repo-hygiene, python, node, go]
+    needs: [detect, repo-hygiene, python, node, go, stack-smoke]
     if: always()
     steps:
       - name: All required jobs passed or were skipped
