@@ -9,7 +9,7 @@
 set -euo pipefail
 
 # name:port of each instrumented HTTP service under test
-read -r -a SERVICES <<<"${TARGET_SERVICES:-inventory-service:8083 payment-service:8082}"
+read -r -a SERVICES <<<"${TARGET_SERVICES:-order-service:8081 inventory-service:8083 payment-service:8082 notification-worker:8084}"
 # services that must be ready but send no telemetry (third-party stand-ins)
 read -r -a READY_ONLY <<<"${TARGET_READY_ONLY:-payment-gateway-mock:8085}"
 
@@ -54,6 +54,17 @@ expect_status 204 DELETE "http://localhost:8083/reservations/$run_id-1"
 expect_status 201 POST "http://localhost:8082/payments" "{\"orderId\":\"$run_id-pay\",\"amountCents\":1999}"
 expect_status 200 POST "http://localhost:8082/payments" "{\"orderId\":\"$run_id-pay\",\"amountCents\":1999}"
 expect_status 400 POST "http://localhost:8082/payments" '{"orderId":"","amountCents":0}'
+# order-service: the full flow (inventory -> payment -> outbox -> RabbitMQ -> worker)
+order_body=$(curl -fsS -X POST -H 'content-type: application/json' \
+  -d '{"customerId":"smoke","items":[{"sku":"SKU-1004","qty":1}]}' "http://localhost:8081/orders")
+order_id=$(jq -r .id <<<"$order_body")
+[ "$(jq -r .status <<<"$order_body")" = "confirmed" ] || fail "order not confirmed: $order_body"
+pass "POST /orders -> confirmed ($order_id)"
+expect_status 200 GET "http://localhost:8081/orders/$order_id"
+expect_status 422 POST "http://localhost:8081/orders" '{"customerId":"smoke","items":[{"sku":"NOPE","qty":1}]}'
+expect_status 409 POST "http://localhost:8081/orders" '{"customerId":"smoke","items":[{"sku":"SKU-1020","qty":100}]}'
+expect_status 400 POST "http://localhost:8081/orders" '{"customerId":"","items":[]}'
+
 for svc in "${SERVICES[@]}"; do
   curl -fsS "http://localhost:${svc##*:}/healthz" >/dev/null
   curl -fsS "http://localhost:${svc##*:}/readyz" >/dev/null
@@ -65,13 +76,14 @@ has_traces() {
     | jq -e '.traces | length > 0'
 }
 has_http_metrics() {
+  [ "$1" = "notification-worker" ] && return 0 # a consumer: no HTTP server metrics
   curl -fsS -G http://localhost:9090/api/v1/query \
     --data-urlencode "query=sum(http_server_request_duration_seconds_count{job=\"target/$1\"})" \
     | jq -e '.data.result | length > 0'
 }
 has_version_label() {
   curl -fsS -G http://localhost:9090/api/v1/query \
-    --data-urlencode "query=count(http_server_request_duration_seconds_count{job=\"target/$1\", service_version!=\"\"})" \
+    --data-urlencode "query=count({job=\"target/$1\", service_version!=\"\"})" \
     | jq -e '.data.result | length > 0'
 }
 has_logs_with_trace_id() {
@@ -104,6 +116,28 @@ gateway_sends_nothing() {
     --data-urlencode 'query=count({job="target/payment-gateway-mock"})' | jq -e '.data.result | length == 0'
 }
 retry "payment-service traces its gateway calls (client spans)" gateway_calls_traced_as_client_spans
+
+one_trace_across_all_services() {
+  local tid
+  tid=$(curl -fsS -G http://localhost:3200/api/search \
+    --data-urlencode "q={resource.service.name=\"order-service\" && span.http.route=\"/orders\" && span.http.response.status_code=201}" \
+    | jq -r '.traces[0].traceID // empty')
+  [ -n "$tid" ] || return 1
+  curl -fsS "http://localhost:3200/api/traces/$tid" \
+    | jq -e '[.batches[].resource.attributes[] | select(.key=="service.name") | .value.stringValue] | unique
+             | contains(["order-service","inventory-service","payment-service","notification-worker"])'
+}
+notification_sent() {
+  curl -fsS -G http://localhost:9090/api/v1/query \
+    --data-urlencode 'query=sum(notifications_processed_total{outcome="sent"})' | jq -e '.data.result[0].value[1] | tonumber > 0'
+}
+queue_metrics() {
+  curl -fsS -G http://localhost:9090/api/v1/query \
+    --data-urlencode 'query=rabbitmq_queue_messages_ready{queue="notifications.order-placed"}' | jq -e '.data.result | length > 0'
+}
+retry "one order = one trace across order, inventory, payment and notification-worker" one_trace_across_all_services
+retry "notification-worker sent the notification" notification_sent
+retry "RabbitMQ queue depth in Prometheus" queue_metrics
 if gateway_sends_nothing >/dev/null; then pass "gateway mock sends no telemetry (black box)"; else fail "gateway mock sent telemetry"; fi
 
 echo "--- memory use"
