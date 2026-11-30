@@ -2,7 +2,8 @@
 # One-time GitHub setup for devghule/faultline.
 # Requires: gh CLI logged in as the repo owner (gh auth login), and main already pushed.
 # Safe to re-run: existing labels/milestones/issues are skipped or updated.
-set -euo pipefail
+set -uo pipefail
+skip() { echo "  ! skipped: $1 (not permitted for this token; re-run locally with your own gh login)"; }
 
 REPO="${REPO:-devghule/faultline}"
 OWNER="${REPO%%/*}"
@@ -14,18 +15,21 @@ gh api -X PATCH "repos/$REPO" \
   -F has_wiki=false -F has_discussions=false -F has_projects=true \
   -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false \
   -F delete_branch_on_merge=true -F allow_auto_merge=true \
-  -f squash_merge_commit_title=PR_TITLE >/dev/null
+  -f squash_merge_commit_title=PR_TITLE >/dev/null 2>&1 && echo "  ✓ repo settings" || skip "repo settings"
 gh api -X PUT "repos/$REPO/topics" \
   -f "names[]=sre" -f "names[]=observability" -f "names[]=llm" -f "names[]=ai-agents" \
   -f "names[]=opentelemetry" -f "names[]=incident-response" -f "names[]=chaos-engineering" \
-  -f "names[]=fastapi" -f "names[]=kubernetes" >/dev/null
-echo "  ✓ repo settings + topics"
+  -f "names[]=fastapi" -f "names[]=kubernetes" >/dev/null 2>&1 && echo "  ✓ topics" || skip "topics"
+
+gh api -X PUT "repos/$REPO/actions/permissions/workflow" \
+  -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true >/dev/null 2>&1 \
+  && echo "  ✓ Actions may open PRs (needed by release-please)" || skip "Actions PR permission (release-please)"
 
 # ---------------------------------------------------------------- security
-gh api -X PUT "repos/$REPO/vulnerability-alerts" >/dev/null && echo "  ✓ Dependabot alerts"
-gh api -X PUT "repos/$REPO/automated-security-fixes" >/dev/null && echo "  ✓ Dependabot security updates"
-gh api -X PUT "repos/$REPO/private-vulnerability-reporting" >/dev/null && echo "  ✓ private vulnerability reporting" || true
-gh api -X PATCH "repos/$REPO" --input - >/dev/null <<'JSON' && echo "  ✓ secret scanning + push protection" || echo "  ! secret scanning: enable in Settings → Code security"
+gh api -X PUT "repos/$REPO/vulnerability-alerts" >/dev/null 2>&1 && echo "  ✓ Dependabot alerts" || skip "Dependabot alerts"
+gh api -X PUT "repos/$REPO/automated-security-fixes" >/dev/null 2>&1 && echo "  ✓ Dependabot security updates" || skip "Dependabot security updates"
+gh api -X PUT "repos/$REPO/private-vulnerability-reporting" >/dev/null 2>&1 && echo "  ✓ private vulnerability reporting" || skip "private vulnerability reporting"
+gh api -X PATCH "repos/$REPO" --input - >/dev/null 2>&1 <<'JSON' && echo "  ✓ secret scanning + push protection" || skip "secret scanning + push protection"
 {"security_and_analysis":{"secret_scanning":{"status":"enabled"},"secret_scanning_push_protection":{"status":"enabled"}}}
 JSON
 
@@ -55,8 +59,7 @@ echo "  ✓ labels"
 existing_ms="$(gh api "repos/$REPO/milestones?state=all&per_page=100" --jq '.[].title')"
 milestone() {
   if grep -qxF "$1" <<<"$existing_ms"; then echo "  · milestone exists: $1"; return; fi
-  gh api "repos/$REPO/milestones" -f title="$1" -f description="$2" -f due_on="$3" >/dev/null
-  echo "  ✓ milestone: $1"
+  gh api "repos/$REPO/milestones" -f title="$1" -f description="$2" -f due_on="$3" >/dev/null && echo "  ✓ milestone: $1" || skip "milestone: $1"
 }
 milestone "M0 Foundation" \
   "Repo, CI, templates, labels, board; task up starts an empty local stack; ADRs 0001-0005." "2026-12-07T23:59:59Z"
@@ -75,8 +78,8 @@ milestone "M6 Public launch" \
 
 # ---------------------------------------------------------------- environments
 ME_ID="$(gh api user --jq .id)"
-gh api -X PUT "repos/$REPO/environments/development" >/dev/null && echo "  ✓ environment: development"
-gh api -X PUT "repos/$REPO/environments/production" --input - >/dev/null <<JSON && echo "  ✓ environment: production (requires your approval, main only)"
+gh api -X PUT "repos/$REPO/environments/development" >/dev/null 2>&1 && echo "  ✓ environment: development" || skip "environment: development"
+gh api -X PUT "repos/$REPO/environments/production" --input - >/dev/null 2>&1 <<JSON && echo "  ✓ environment: production (requires your approval, main only)" || skip "environment: production"
 {
   "reviewers": [{"type": "User", "id": $ME_ID}],
   "deployment_branch_policy": {"protected_branches": true, "custom_branch_policies": false}
@@ -84,10 +87,10 @@ gh api -X PUT "repos/$REPO/environments/production" --input - >/dev/null <<JSON 
 JSON
 
 # ---------------------------------------------------------------- branch ruleset on main
-if gh api "repos/$REPO/rulesets" --jq '.[].name' | grep -qx "protect-main"; then
+if gh api "repos/$REPO/rulesets" --jq '.[].name' 2>/dev/null | grep -qx "protect-main"; then
   echo "  · ruleset protect-main exists"
 else
-  gh api -X POST "repos/$REPO/rulesets" --input - >/dev/null <<'JSON'
+  gh api -X POST "repos/$REPO/rulesets" --input - >/dev/null 2>&1 <<'JSON'
 {
   "name": "protect-main",
   "target": "branch",
@@ -111,15 +114,17 @@ else
   ]
 }
 JSON
-  echo "  ✓ ruleset protect-main (PR required, ci-ok must pass, linear history)"
+  if [ $? -eq 0 ]; then echo "  ✓ ruleset protect-main (PR required, ci-ok must pass, linear history)"; else skip "ruleset protect-main"; fi
 fi
 
 # ---------------------------------------------------------------- M0 issues
-existing_issues="$(gh issue list --repo "$REPO" --state all --limit 200 --json title --jq '.[].title')"
-issue() { # title, labels, body
+existing_issues="$(gh api "repos/$REPO/issues?state=all&per_page=100" --jq '.[].title')"
+M0_NUM="$(gh api "repos/$REPO/milestones?state=all&per_page=100" --jq '.[] | select(.title=="M0 Foundation") | .number')"
+issue() { # title, comma-separated labels, body  (REST API; no GraphQL needed)
   if grep -qxF "$1" <<<"$existing_issues"; then echo "  · issue exists: $1"; return; fi
-  gh issue create --repo "$REPO" --title "$1" --label "$2" --milestone "M0 Foundation" --body "$3" >/dev/null
-  echo "  ✓ issue: $1"
+  local args=(-f title="$1" -f body="$3" -F milestone="$M0_NUM")
+  local IFS=','; for l in $2; do args+=(-f "labels[]=$l"); done; unset IFS
+  gh api "repos/$REPO/issues" "${args[@]}" >/dev/null && echo "  ✓ issue: $1" || skip "issue: $1"
 }
 issue "Set up uv workspace for Faultline (api, investigator)" "type:chore,area:api,priority:high" \
 "Done when:
