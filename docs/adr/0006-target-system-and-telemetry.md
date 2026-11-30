@@ -1,6 +1,6 @@
 # ADR 0006: Target system and telemetry design (M1)
 
-- **Status:** accepted
+- **Status:** accepted (amended 2026-11-30: order, payment and gateway mock moved from Go to NestJS)
 - **Date:** 2026-11-30
 
 ## Context
@@ -13,13 +13,15 @@ Faultline needs a realistic system to watch: one that fails in the ways producti
 k6 load generator (always on)
   │ HTTP
   ▼
-order-service (Go) ──HTTP──▶ payment-service (Go) ──HTTP──▶ payment-gateway-mock (Go)
+order-service (NestJS) ──HTTP──▶ payment-service (NestJS) ──HTTP──▶ payment-gateway-mock (NestJS)
   │ ──HTTP──▶ inventory-service (NestJS) ──▶ Postgres (stock) + Redis (cache)
   └──RabbitMQ "order.placed"──▶ notification-worker (Python)
 ```
 - Sync HTTP for payment and inventory; async RabbitMQ for notifications. This gives both timeout-style and queue-style failures.
 - A **mock payment gateway** stands in for a third-party API (external-dependency failures).
-- Go services use the **standard library** `net/http` (Go 1.22+ routing). No framework.
+- **Languages:** the four HTTP services are **NestJS (TypeScript)**; notification-worker is **Python**. Go was planned for order and payment but dropped: the owner does not know Go, and Faultline only sees telemetry, so the language mix matters less than shipping M1. Two runtimes (Node, Python) still give cross-language telemetry.
+- The NestJS services share one internal package, `@faultline/service-kit` (OTel setup, logging, health, DB pool metrics, fault switches), so cross-cutting behaviour is identical everywhere.
+- Data access uses **`pg` directly** (plain SQL, small migration runner), with no ORM. This gives full control of the connection pool, which the pool-exhaustion fault needs.
 - inventory-service: **Postgres is the source of truth, Redis caches** hot reads.
 - The target system has its **own** Postgres (one database per service), Redis and RabbitMQ, separate from Faultline's infrastructure (ADR 0002).
 
@@ -65,8 +67,8 @@ M1 fault types (core 5):
 |---|---|---|
 | `latency` | any service | Adds `params.ms` (± jitter) to matching routes |
 | `error_rate` | any service | Returns 5xx for `params.ratio` of requests |
-| `slow_query` | payment, inventory | Wraps DB queries with `pg_sleep(params.ms)` |
-| `pool_exhaustion` | payment, inventory | Holds `params.connections` DB connections idle |
+| `slow_query` | payment, inventory | An uninstrumented side connection repeatedly holds a table lock for `params.ms`, so real queries block. Their SQL text stays normal, so the fault is not visible by name |
+| `pool_exhaustion` | payment, inventory | Holds `params.connections` connections of the service's own pool idle, so requests wait for a connection and time out |
 | `upstream_timeout` | payment-gateway-mock | Hangs responses past the caller's timeout |
 
 M4 adds: memory leak, cache stampede, queue backlog, poison message, bad config.
@@ -95,6 +97,6 @@ M4 adds: memory leak, cache stampede, queue backlog, poison message, bad config.
 - Tasks: `task target:up`, `task obs:up`, `task all:up`
 
 ## Consequences
-- Three runtimes (Go, Node, Python) all emit OTel. This tests Faultline across languages and costs CI setup time.
+- Two runtimes (Node, Python) emit OTel. Language-specific failure modes are mostly Node event-loop and Python worker behaviour.
 - The always-on load and observability stack use memory constantly. It must fit the 24 GB Oracle VM in M5, so it is tracked from M1.
 - Keeping fault state out of telemetry means faults can only be checked through their effects, which is exactly what Faultline must do too.
