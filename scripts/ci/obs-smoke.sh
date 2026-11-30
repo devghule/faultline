@@ -52,10 +52,16 @@ log_found() {
     | jq -e '.data.result | length > 0' >/dev/null
 }
 datasources_ok() {
+  local ok=0 body
   for uid in prometheus loki tempo; do
-    curl -fsS --user "$GRAFANA_AUTH" "http://localhost:3000/api/datasources/uid/$uid/health" \
-      | jq -e '.status == "OK"' >/dev/null || return 1
+    body="$(curl -sS --user "$GRAFANA_AUTH" "http://localhost:3000/api/datasources/uid/$uid/health" || true)"
+    if jq -e '.status == "OK"' >/dev/null 2>&1 <<<"$body"; then
+      echo "  datasource $uid: OK"
+    else
+      echo "  datasource $uid: $body"; ok=1
+    fi
   done
+  return "$ok"
 }
 
 retry "trace in Tempo"         trace_found
