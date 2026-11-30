@@ -1,0 +1,109 @@
+# promtool test rules observability/prometheus/tests/alerts.test.yml
+rule_files:
+  - ../rules/alerts.yml
+  - ../rules/slo.yml
+
+evaluation_interval: 30s
+
+tests:
+  # 20% of payment-service requests fail -> HighErrorRate
+  - interval: 30s
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="target/payment-service",http_route="/payments",http_request_method="POST",http_response_status_code="201"}'
+        values: "0+240x20"
+      - series: 'http_server_request_duration_seconds_count{job="target/payment-service",http_route="/payments",http_request_method="POST",http_response_status_code="502"}'
+        values: "0+60x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels: { severity: page, job: target/payment-service }
+            exp_annotations:
+              summary: "target/payment-service: 20% of requests fail with 5xx"
+
+  # 1% errors is below the 5% threshold -> no alert
+  - interval: 30s
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="target/order-service",http_route="/orders",http_request_method="POST",http_response_status_code="201"}'
+        values: "0+297x20"
+      - series: 'http_server_request_duration_seconds_count{job="target/order-service",http_route="/orders",http_request_method="POST",http_response_status_code="503"}'
+        values: "0+3x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: HighErrorRate
+        exp_alerts: []
+
+  # requests wait for a DB connection -> DBPoolSaturated
+  - interval: 30s
+    input_series:
+      - series: 'db_client_connection_pending_requests{job="target/inventory-service"}'
+        values: "0 0 3 5 7 7 7 7 7 7"
+      - series: 'db_client_connection_count{job="target/inventory-service",db_client_connection_state="used"}'
+        values: "2 2 10 10 10 10 10 10 10 10"
+      - series: 'db_client_connection_max{job="target/inventory-service"}'
+        values: "10x10"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: DBPoolSaturated
+        exp_alerts:
+          - exp_labels: { severity: page, job: target/inventory-service }
+            exp_annotations:
+              summary: "target/inventory-service: requests are waiting for a database connection"
+
+  # gateway timeouts show up as client errors with an exception type -> UpstreamCallsFailing
+  - interval: 30s
+    input_series:
+      - series: 'http_client_request_duration_seconds_count{job="target/payment-service",server_address="payment-gateway-mock",http_response_status_code="201"}'
+        values: "0+10x20"
+      - series: 'http_client_request_duration_seconds_count{job="target/payment-service",server_address="payment-gateway-mock",error_type="TimeoutError"}'
+        values: "0+20x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: UpstreamCallsFailing
+        exp_alerts:
+          - exp_labels:
+              { severity: page, job: target/payment-service, server_address: payment-gateway-mock }
+            exp_annotations:
+              summary: "target/payment-service: 66.67% of calls to payment-gateway-mock fail"
+
+  # declined cards (402) are business outcomes, not upstream failures
+  - interval: 30s
+    input_series:
+      - series: 'http_client_request_duration_seconds_count{job="target/order-service",server_address="payment-service",error_type="402"}'
+        values: "0+20x20"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: UpstreamCallsFailing
+        exp_alerts: []
+
+  # all orders failing for 10 minutes -> the availability SLO burns fast
+  - interval: 30s
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="target/order-service",http_route="/orders",http_request_method="POST",http_response_status_code="503"}'
+        values: "0+60x40"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: SLOFastBurn
+        exp_alerts:
+          - exp_labels:
+              {
+                severity: page,
+                slo: order-availability,
+                service: order-service,
+                objective: "0.995",
+              }
+            exp_annotations:
+              summary: "order-availability is burning its error budget 200x too fast"
+
+  # dead-lettered notifications
+  - interval: 30s
+    input_series:
+      - series: 'rabbitmq_queue_messages_ready{queue="notifications.order-placed.dlq"}'
+        values: "0 0 2 2 2 2 2 2"
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: MessagesDeadLettered
+        exp_alerts:
+          - exp_labels: { severity: warning, queue: notifications.order-placed.dlq }
+            exp_annotations:
+              summary: "2 messages in dead-letter queue notifications.order-placed.dlq"
