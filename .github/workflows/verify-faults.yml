@@ -1,0 +1,55 @@
+name: Verify faults fire alerts
+
+# Switches on each core fault and checks its expected alert fires (ADR 0006, M1 exit criterion).
+# Slow (~30 min), so it runs on demand, weekly, and when alert rules or fault code change on main.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * 0"
+  push:
+    branches: [main]
+    paths:
+      - observability/prometheus/rules/**
+      - packages/service-kit/src/chaos/**
+      - scripts/ci/verify-faults.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-faults
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start observability stack and target system (with load)
+        run: |
+          docker network create faultline-net
+          docker compose -f infra/docker/compose.observability.yaml up -d --wait --wait-timeout 180
+          docker compose -f infra/docker/compose.target.yaml up -d --build --wait --wait-timeout 300
+      - name: Let traffic build a baseline
+        run: sleep 180
+      - name: Switch on each fault and wait for its alert
+        env:
+          RESULTS: fault-verification.md
+        run: bash scripts/ci/verify-faults.sh
+      - name: Results
+        if: always()
+        run: cat fault-verification.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fault-verification
+          path: fault-verification.md
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f infra/docker/compose.target.yaml logs --no-color --tail=100
+      - name: Tear down
+        if: always()
+        run: |
+          docker compose -f infra/docker/compose.target.yaml down -v
+          docker compose -f infra/docker/compose.observability.yaml down -v

@@ -190,6 +190,28 @@ jobs:
           docker compose -f infra/docker/compose.target.yaml down -v
           docker compose -f infra/docker/compose.observability.yaml down -v
 
+  observability-config:
+    name: Observability config (promtool, amtool, dashboards)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prometheus config, rules and rule unit tests
+        run: |
+          docker run --rm -v "$PWD/observability/prometheus:/p" --entrypoint promtool prom/prometheus:v3.4.1 \
+            check config /p/prometheus.yml --syntax-only
+          docker run --rm -v "$PWD/observability/prometheus:/p" --entrypoint promtool prom/prometheus:v3.4.1 \
+            check rules /p/rules/alerts.yml /p/rules/slo.yml
+          docker run --rm -v "$PWD/observability/prometheus:/p" -w /p/tests --entrypoint promtool prom/prometheus:v3.4.1 \
+            test rules alerts.test.yml
+      - name: Alertmanager config
+        run: |
+          docker run --rm -v "$PWD/observability/alertmanager:/a" --entrypoint amtool prom/alertmanager:v0.28.1 \
+            check-config /a/alertmanager.yml
+      - name: Dashboards match their generator
+        run: |
+          python3 scripts/dashboards/generate.py
+          git diff --exit-code observability/grafana/dashboards
+
   ci-ok:
     name: ci-ok
     runs-on: ubuntu-latest
@@ -205,6 +227,7 @@ jobs:
         stack-smoke,
         obs-smoke,
         target-smoke,
+        observability-config,
       ]
     if: always()
     steps:

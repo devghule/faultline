@@ -1,0 +1,100 @@
+# SLOs from ADR 0006 as recording rules: error ratio of each SLI over several windows.
+# Burn-rate alerts (alerts.yml) compare these with the error budget.
+#   availability SLIs: share of requests answered 5xx
+#   latency SLI:       share of POST /orders slower than 500 ms
+#   freshness SLI:     share of notifications sent more than 30 s after the order
+groups:
+  - name: slo-sli
+    interval: 30s
+    rules:
+      # ---- order-service: POST /orders succeeds (99.5%)
+      - record: slo:sli_error:ratio_rate5m
+        labels: { slo: order-availability, service: order-service, objective: "0.995" }
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{job="target/order-service",http_route="/orders",http_request_method="POST",http_response_status_code=~"5.."}[5m]))
+          / sum(rate(http_server_request_duration_seconds_count{job="target/order-service",http_route="/orders",http_request_method="POST"}[5m]))
+      - record: slo:sli_error:ratio_rate1h
+        labels: { slo: order-availability, service: order-service, objective: "0.995" }
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{job="target/order-service",http_route="/orders",http_request_method="POST",http_response_status_code=~"5.."}[1h]))
+          / sum(rate(http_server_request_duration_seconds_count{job="target/order-service",http_route="/orders",http_request_method="POST"}[1h]))
+
+      # ---- order-service: 95% of POST /orders under 500 ms
+      - record: slo:sli_error:ratio_rate5m
+        labels: { slo: order-latency, service: order-service, objective: "0.95" }
+        expr: |
+          1 - (
+            sum(rate(http_server_request_duration_seconds_bucket{job="target/order-service",http_route="/orders",http_request_method="POST",le="0.5"}[5m]))
+            / sum(rate(http_server_request_duration_seconds_count{job="target/order-service",http_route="/orders",http_request_method="POST"}[5m]))
+          )
+      - record: slo:sli_error:ratio_rate1h
+        labels: { slo: order-latency, service: order-service, objective: "0.95" }
+        expr: |
+          1 - (
+            sum(rate(http_server_request_duration_seconds_bucket{job="target/order-service",http_route="/orders",http_request_method="POST",le="0.5"}[1h]))
+            / sum(rate(http_server_request_duration_seconds_count{job="target/order-service",http_route="/orders",http_request_method="POST"}[1h]))
+          )
+
+      # ---- payment-service: POST /payments succeeds (99.5%)
+      - record: slo:sli_error:ratio_rate5m
+        labels: { slo: payment-availability, service: payment-service, objective: "0.995" }
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{job="target/payment-service",http_route="/payments",http_request_method="POST",http_response_status_code=~"5.."}[5m]))
+          / sum(rate(http_server_request_duration_seconds_count{job="target/payment-service",http_route="/payments",http_request_method="POST"}[5m]))
+      - record: slo:sli_error:ratio_rate1h
+        labels: { slo: payment-availability, service: payment-service, objective: "0.995" }
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{job="target/payment-service",http_route="/payments",http_request_method="POST",http_response_status_code=~"5.."}[1h]))
+          / sum(rate(http_server_request_duration_seconds_count{job="target/payment-service",http_route="/payments",http_request_method="POST"}[1h]))
+
+      # ---- inventory-service: POST /reservations succeeds (99.5%)
+      - record: slo:sli_error:ratio_rate5m
+        labels: { slo: inventory-availability, service: inventory-service, objective: "0.995" }
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{job="target/inventory-service",http_route="/reservations",http_request_method="POST",http_response_status_code=~"5.."}[5m]))
+          / sum(rate(http_server_request_duration_seconds_count{job="target/inventory-service",http_route="/reservations",http_request_method="POST"}[5m]))
+      - record: slo:sli_error:ratio_rate1h
+        labels: { slo: inventory-availability, service: inventory-service, objective: "0.995" }
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{job="target/inventory-service",http_route="/reservations",http_request_method="POST",http_response_status_code=~"5.."}[1h]))
+          / sum(rate(http_server_request_duration_seconds_count{job="target/inventory-service",http_route="/reservations",http_request_method="POST"}[1h]))
+
+      # ---- notification-worker: 99% of notifications within 30 s of the order
+      - record: slo:sli_error:ratio_rate5m
+        labels: { slo: notification-freshness, service: notification-worker, objective: "0.99" }
+        expr: |
+          1 - (
+            sum(rate(notifications_delivery_lag_seconds_bucket{job="target/notification-worker",le="30"}[5m]))
+            / sum(rate(notifications_delivery_lag_seconds_count{job="target/notification-worker"}[5m]))
+          )
+      - record: slo:sli_error:ratio_rate1h
+        labels: { slo: notification-freshness, service: notification-worker, objective: "0.99" }
+        expr: |
+          1 - (
+            sum(rate(notifications_delivery_lag_seconds_bucket{job="target/notification-worker",le="30"}[1h]))
+            / sum(rate(notifications_delivery_lag_seconds_count{job="target/notification-worker"}[1h]))
+          )
+
+  - name: slo-burn
+    interval: 30s
+    rules:
+      # Burn rate = error ratio / error budget (1 - objective). 1 = spending the budget exactly on time.
+      - record: slo:burn_rate:5m
+        expr: slo:sli_error:ratio_rate5m / on (slo) group_left () (1 - slo:objective)
+      - record: slo:burn_rate:1h
+        expr: slo:sli_error:ratio_rate1h / on (slo) group_left () (1 - slo:objective)
+      - record: slo:objective
+        labels: { slo: order-availability }
+        expr: vector(0.995)
+      - record: slo:objective
+        labels: { slo: order-latency }
+        expr: vector(0.95)
+      - record: slo:objective
+        labels: { slo: payment-availability }
+        expr: vector(0.995)
+      - record: slo:objective
+        labels: { slo: inventory-availability }
+        expr: vector(0.995)
+      - record: slo:objective
+        labels: { slo: notification-freshness }
+        expr: vector(0.99)
