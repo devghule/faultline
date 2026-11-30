@@ -149,10 +149,28 @@ jobs:
           printf '%s\n' "$TITLE" > /tmp/title
           bash scripts/hooks/check-commit-msg.sh /tmp/title
 
+  obs-smoke:
+    name: Observability stack smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start the stack
+        run: |
+          docker network create faultline-net
+          docker compose -f infra/docker/compose.observability.yaml up -d --wait --wait-timeout 180
+      - name: Send telemetry and find it in every backend
+        run: bash scripts/ci/obs-smoke.sh
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f infra/docker/compose.observability.yaml logs --no-color --tail=200
+      - name: Tear down
+        if: always()
+        run: docker compose -f infra/docker/compose.observability.yaml down -v
+
   ci-ok:
     name: ci-ok
     runs-on: ubuntu-latest
-    needs: [detect, repo-hygiene, secret-scan, pr-title, python, node, go, stack-smoke]
+    needs: [detect, repo-hygiene, secret-scan, pr-title, python, node, go, stack-smoke, obs-smoke]
     if: always()
     steps:
       - name: All required jobs passed or were skipped

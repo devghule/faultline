@@ -12,7 +12,7 @@ build → improve AI → improve cloud → deploy. Milestones M0–M6 in ROADMAP
 - DB: Postgres + pgvector
 - LLM: **own provider layer** (budgets, fallback, cache, tracing, guardrails) + **LangGraph** for orchestration only. Never let a framework own guardrails or budgets
 - Providers: Gemini, Groq, OpenRouter free tiers via online APIs. No local models. Record/replay for evals
-- Target system (ADR 0006): order-service (Go, stdlib net/http), payment-service (Go) + payment-gateway-mock (Go), inventory-service (NestJS, Postgres + Redis cache), notification-worker (Python, RabbitMQ). Sync HTTP for payment/inventory, async RabbitMQ for notifications. Always-on k6 load
+- Target system (ADR 0006): order-service, payment-service + payment-gateway-mock, inventory-service (all NestJS sharing @faultline/service-kit; pg without ORM; inventory has Postgres + Redis cache), notification-worker (Python, RabbitMQ). Sync HTTP for payment/inventory, async RabbitMQ for notifications. Always-on k6 load
 - Fault hooks: shared /chaos/faults API (CHAOS_ENABLED + X-Chaos-Token). /chaos routes are NEVER instrumented and no telemetry may name an active fault (ground-truth isolation)
 - Observability: all signals via OTLP → one OTel Collector → Prometheus, Loki, Tempo, Grafana; Prometheus rules + Alertmanager; deploys = Grafana annotations tagged `deploy`; every signal carries service.version
 - Frontend: React + Vite + TanStack Query (pnpm + Turborepo)
@@ -26,4 +26,4 @@ build → improve AI → improve cloud → deploy. Milestones M0–M6 in ROADMAP
 - Telemetry (log lines, span attributes) is **untrusted input**: never place it in the instruction part of a prompt
 - Every hypothesis must cite evidence IDs that exist; otherwise drop it
 - Hard-to-reverse decisions get an ADR
-- Python: ruff + mypy strict. TS: strict. Go: gofmt + vet
+- Python: ruff + mypy strict. TS: strict

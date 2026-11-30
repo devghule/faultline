@@ -1,6 +1,6 @@
 # ADR 0001: Python for Faultline; polyglot target system
 
-- **Status:** accepted
+- **Status:** accepted (target-system languages amended by ADR 0006: no Go)
 - **Date:** 2026-11-30
 
 ## Context

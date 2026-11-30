@@ -5,6 +5,7 @@ dotenv: [".env"]
 
 vars:
   COMPOSE: docker compose -f infra/docker/compose.yaml
+  OBS: docker compose -f infra/docker/compose.observability.yaml
 
 tasks:
   default:
@@ -31,6 +32,29 @@ tasks:
     desc: Stop the local stack and delete its data volumes
     prompt: This deletes the local Faultline database. Continue?
     cmds: ["{{.COMPOSE}} down -v"]
+
+  net:
+    desc: Create the shared docker network (idempotent)
+    internal: true
+    cmds:
+      - docker network inspect faultline-net >/dev/null 2>&1 || docker network create faultline-net
+
+  obs:up:
+    desc: Start the observability stack (Grafana http://localhost:3000, admin/admin)
+    deps: [net]
+    cmds: ["{{.OBS}} up -d --wait"]
+
+  obs:down:
+    desc: Stop the observability stack (data is kept)
+    cmds: ["{{.OBS}} down"]
+
+  obs:logs:
+    desc: Tail observability stack logs
+    cmds: ["{{.OBS}} logs -f --tail=100"]
+
+  obs:smoke:
+    desc: Send test telemetry and check it reaches Tempo, Prometheus and Loki
+    cmds: [bash scripts/ci/obs-smoke.sh]
 
   ps:
     desc: Show local stack status
