@@ -1,0 +1,22 @@
+INSERT INTO items (sku, name, price_cents, stock) VALUES
+  ('SKU-1001', 'Mechanical keyboard', 7999, 10000),
+  ('SKU-1002', 'Wireless mouse', 2499, 10000),
+  ('SKU-1003', '27" monitor', 24999, 10000),
+  ('SKU-1004', 'USB-C hub', 3999, 10000),
+  ('SKU-1005', 'Laptop stand', 2999, 10000),
+  ('SKU-1006', 'Noise-cancelling headphones', 19999, 10000),
+  ('SKU-1007', 'Webcam 1080p', 5999, 10000),
+  ('SKU-1008', 'Desk lamp', 1999, 10000),
+  ('SKU-1009', 'Ergonomic chair', 34999, 10000),
+  ('SKU-1010', 'External SSD 1TB', 8999, 10000),
+  ('SKU-1011', 'HDMI cable', 999, 10000),
+  ('SKU-1012', 'Mouse pad XL', 1499, 10000),
+  ('SKU-1013', 'Bluetooth speaker', 4999, 10000),
+  ('SKU-1014', 'Phone charger 65W', 3499, 10000),
+  ('SKU-1015', 'Graphics tablet', 9999, 10000),
+  ('SKU-1016', 'Microphone', 12999, 10000),
+  ('SKU-1017', 'Docking station', 15999, 10000),
+  ('SKU-1018', 'Cable organizer', 799, 10000),
+  ('SKU-1019', 'Smart plug', 1299, 10000),
+  ('SKU-1020', 'Limited edition keycaps', 4999, 50)
+ON CONFLICT (sku) DO NOTHING;
