@@ -54,3 +54,24 @@ describe("PinoNestLogger", () => {
     expect(lines).toEqual(["Mapped {/orders, POST} route"]);
   });
 });
+
+describe("requestJson failure accounting", () => {
+  it("throws UpstreamUnavailableError when every attempt times out", async () => {
+    const { createServer } = await import("node:http");
+    const server = createServer(() => {
+      /* never answers */
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const { port } = server.address() as { port: number };
+    const { requestJson, UpstreamUnavailableError } = await import("../src/index.js");
+    await expect(
+      requestJson(`http://127.0.0.1:${String(port)}/x`, {
+        timeoutMs: 100,
+        retries: 1,
+        baseDelayMs: 1,
+      }),
+    ).rejects.toBeInstanceOf(UpstreamUnavailableError);
+    server.closeAllConnections();
+    server.close();
+  });
+});

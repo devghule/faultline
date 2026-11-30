@@ -49,11 +49,11 @@ groups:
   - name: dependencies
     rules:
       - alert: UpstreamCallsFailing
-        # error_type is a status code for HTTP errors, or an exception name (timeouts, resets).
-        # 4xx are business outcomes (e.g. 402 declined), so only 5xx and exceptions count.
+        # Failures are counted by the services' HTTP client (timeouts, network errors, 5xx).
+        # 4xx are business outcomes (e.g. 402 declined) and are not failures.
         expr: |
           (
-            sum by (job, server_address) (rate(http_client_request_duration_seconds_count{job=~"target/.+",error_type=~"5..|.*[A-Za-z].*"}[2m]))
+            sum by (job, server_address) (rate(http_client_request_failures_total{job=~"target/.+"}[2m]))
             / sum by (job, server_address) (rate(http_client_request_duration_seconds_count{job=~"target/.+"}[2m]))
           ) > 0.1
         for: 1m

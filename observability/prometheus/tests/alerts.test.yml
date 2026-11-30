@@ -50,12 +50,15 @@ tests:
             exp_annotations:
               summary: "target/inventory-service: requests are waiting for a database connection"
 
-  # gateway timeouts show up as client errors with an exception type -> UpstreamCallsFailing
+  # gateway timeouts: undici records them as plain (successful-looking) calls,
+  # so the services' HTTP client counts them as failures -> UpstreamCallsFailing
   - interval: 30s
     input_series:
       - series: 'http_client_request_duration_seconds_count{job="target/payment-service",server_address="payment-gateway-mock",http_response_status_code="201"}'
         values: "0+10x20"
-      - series: 'http_client_request_duration_seconds_count{job="target/payment-service",server_address="payment-gateway-mock",error_type="TimeoutError"}'
+      - series: 'http_client_request_duration_seconds_count{job="target/payment-service",server_address="payment-gateway-mock"}'
+        values: "0+20x20"
+      - series: 'http_client_request_failures_total{job="target/payment-service",server_address="payment-gateway-mock",error_type="timeout"}'
         values: "0+20x20"
     alert_rule_test:
       - eval_time: 5m
