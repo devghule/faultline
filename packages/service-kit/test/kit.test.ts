@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+
+import { backoffDelay, isIgnoredPath, parseEnv, ZodValidationPipe } from "../src/index.js";
+
+describe("isIgnoredPath", () => {
+  it.each(["/healthz", "/readyz", "/chaos", "/chaos/faults", "/chaos/faults/abc?x=1"])(
+    "ignores %s",
+    (p) => {
+      expect(isIgnoredPath(p)).toBe(true);
+    },
+  );
+  it.each(["/orders", "/chaosmonkey", "/items/healthz-kit", undefined])("keeps %s", (p) => {
+    expect(isIgnoredPath(p)).toBe(false);
+  });
+});
+
+describe("backoffDelay", () => {
+  it("grows exponentially and stays within the jitter window", () => {
+    expect(backoffDelay(3, 100, () => 0.999)).toBe(799);
+    expect(backoffDelay(3, 100, () => 0)).toBe(0);
+  });
+});
+
+describe("parseEnv", () => {
+  const schema = z.object({ PORT: z.coerce.number().int().positive() });
+  it("coerces valid values", () => {
+    expect(parseEnv(schema, { PORT: "8081" })).toEqual({ PORT: 8081 });
+  });
+  it("fails with a readable message", () => {
+    expect(() => parseEnv(schema, {})).toThrow(/PORT/);
+  });
+});
+
+describe("ZodValidationPipe", () => {
+  const pipe = new ZodValidationPipe(z.object({ qty: z.number().int().positive() }));
+  it("returns parsed data", () => {
+    expect(pipe.transform({ qty: 2 })).toEqual({ qty: 2 });
+  });
+  it("rejects invalid input with issues", () => {
+    expect(() => pipe.transform({ qty: -1 })).toThrow(/Validation failed/);
+  });
+});

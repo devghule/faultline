@@ -1,8 +1,16 @@
 packages:
   - apps/web
-  # - target-system/inventory-service   (M1)
+  - packages/*
+  - target-system/*
 
 # Packages allowed to run install scripts (pnpm blocks all others).
 # lefthook: its postinstall installs the git hooks.
+# @swc/core: native binary used by Vitest to compile Nest decorators.
 allowBuilds:
   lefthook: true
+  "@swc/core": true
+  # protobufjs (via OTel exporters): its postinstall only prints a CLI notice; not needed.
+  protobufjs: false
+  # ssh2 / cpu-features (via Testcontainers' docker client): optional native speedups; pure-JS fallback is fine.
+  ssh2: false
+  cpu-features: false

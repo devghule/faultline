@@ -6,6 +6,7 @@ dotenv: [".env"]
 vars:
   COMPOSE: docker compose -f infra/docker/compose.yaml
   OBS: docker compose -f infra/docker/compose.observability.yaml
+  TARGET: docker compose -f infra/docker/compose.target.yaml
 
 tasks:
   default:
@@ -55,6 +56,37 @@ tasks:
   obs:smoke:
     desc: Send test telemetry and check it reaches Tempo, Prometheus and Loki
     cmds: [bash scripts/ci/obs-smoke.sh]
+
+  target:up:
+    desc: Build and start the target system (needs obs:up for telemetry)
+    deps: [net]
+    cmds: ["{{.TARGET}} up -d --build --wait"]
+
+  target:down:
+    desc: Stop the target system (data is kept)
+    cmds: ["{{.TARGET}} down"]
+
+  target:logs:
+    desc: Tail target system logs
+    cmds: ["{{.TARGET}} logs -f --tail=100"]
+
+  target:smoke:
+    desc: End-to-end check of the target system and its telemetry
+    cmds: [bash scripts/ci/target-smoke.sh]
+
+  all:up:
+    desc: Start observability, target system and Faultline
+    cmds:
+      - task: obs:up
+      - task: target:up
+      - task: up
+
+  all:down:
+    desc: Stop everything
+    cmds:
+      - task: down
+      - task: target:down
+      - task: obs:down
 
   ps:
     desc: Show local stack status

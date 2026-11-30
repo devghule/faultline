@@ -62,7 +62,7 @@ jobs:
       - run: uv run pytest -q
 
   node:
-    name: Node (web, inventory-service)
+    name: Node (web, service-kit, target services)
     needs: detect
     if: needs.detect.outputs.node == 'true'
     runs-on: ubuntu-latest
@@ -167,10 +167,45 @@ jobs:
         if: always()
         run: docker compose -f infra/docker/compose.observability.yaml down -v
 
+  target-smoke:
+    name: Target system end-to-end test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start observability stack and target system
+        run: |
+          docker network create faultline-net
+          docker compose -f infra/docker/compose.observability.yaml up -d --wait --wait-timeout 180
+          docker compose -f infra/docker/compose.target.yaml up -d --build --wait --wait-timeout 300
+      - name: Requests, traces, metrics and logs end to end
+        run: bash scripts/ci/target-smoke.sh
+      - name: Logs on failure
+        if: failure()
+        run: |
+          docker compose -f infra/docker/compose.target.yaml logs --no-color --tail=200
+          docker compose -f infra/docker/compose.observability.yaml logs --no-color --tail=50
+      - name: Tear down
+        if: always()
+        run: |
+          docker compose -f infra/docker/compose.target.yaml down -v
+          docker compose -f infra/docker/compose.observability.yaml down -v
+
   ci-ok:
     name: ci-ok
     runs-on: ubuntu-latest
-    needs: [detect, repo-hygiene, secret-scan, pr-title, python, node, go, stack-smoke, obs-smoke]
+    needs:
+      [
+        detect,
+        repo-hygiene,
+        secret-scan,
+        pr-title,
+        python,
+        node,
+        go,
+        stack-smoke,
+        obs-smoke,
+        target-smoke,
+      ]
     if: always()
     steps:
       - name: All required jobs passed or were skipped
