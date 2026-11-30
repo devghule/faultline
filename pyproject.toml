@@ -8,16 +8,20 @@ requires-python = ">=3.12,<3.13"
 package = false
 
 [tool.uv.workspace]
-members = ["apps/api", "apps/investigator"]
+members = ["apps/api", "apps/investigator", "target-system/notification-worker"]
 
 [tool.uv.sources]
 faultline-api = { workspace = true }
 faultline-investigator = { workspace = true }
+notification-worker = { workspace = true }
 
 [dependency-groups]
 dev = [
   "faultline-api",
   "faultline-investigator",
+  "notification-worker",
+  "pytest-asyncio>=0.24",
+  "testcontainers[rabbitmq]>=4.8",
   "ruff>=0.8",
   "mypy>=1.13",
   "pytest>=8.3",
@@ -29,7 +33,7 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["apps/api/src", "apps/investigator/src"]
+src = ["apps/api/src", "apps/investigator/src", "target-system/notification-worker/src"]
 
 [tool.ruff.lint]
 select = [
@@ -58,11 +62,14 @@ ban-relative-imports = "all"
 python_version = "3.12"
 strict = true
 warn_unreachable = true
-mypy_path = ["apps/api/src", "apps/investigator/src"]
+mypy_path = ["apps/api/src", "apps/investigator/src", "target-system/notification-worker/src"]
+files = ["apps", "target-system/notification-worker"]
 explicit_package_bases = true
 plugins = ["pydantic.mypy"]
 
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
-testpaths = ["apps"]
+testpaths = ["apps", "target-system/notification-worker"]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

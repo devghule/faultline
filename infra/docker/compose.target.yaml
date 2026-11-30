@@ -48,6 +48,63 @@ services:
       timeout: 3s
       retries: 20
 
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    restart: unless-stopped
+    hostname: rabbitmq # stable node name, so the data volume survives restarts
+    ports:
+      - "5672:5672"
+      - "15672:15672" # management UI (guest/guest)
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  order-service:
+    <<: *service
+    build:
+      <<: *build
+      args:
+        SERVICE: order-service
+    environment:
+      <<: *otel-env
+      PORT: 8081
+      SERVICE_VERSION: ${ORDER_SERVICE_VERSION:-1.0.0}
+      DATABASE_URL: postgresql://target:${TARGET_DB_PASSWORD:-target}@target-db:5432/orders
+      INVENTORY_URL: http://inventory-service:8083
+      PAYMENT_URL: http://payment-service:8082
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+    ports:
+      - "8081:8081"
+    depends_on:
+      target-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+
+  notification-worker:
+    restart: unless-stopped
+    build:
+      context: ../..
+      dockerfile: target-system/notification-worker/Dockerfile
+    environment:
+      SERVICE_VERSION: ${NOTIFICATION_WORKER_VERSION:-1.0.0}
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      DEPLOYMENT_ENV: development
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    ports:
+      - "8084:8084"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
   inventory-service:
     <<: *service
     build:
@@ -107,6 +164,7 @@ services:
 
 volumes:
   target-db-data:
+  rabbitmq-data:
 
 networks:
   default:
