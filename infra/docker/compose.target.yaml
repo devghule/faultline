@@ -68,6 +68,43 @@ services:
       target-redis:
         condition: service_healthy
 
+  payment-service:
+    <<: *service
+    build:
+      <<: *build
+      args:
+        SERVICE: payment-service
+    environment:
+      <<: *otel-env
+      PORT: 8082
+      SERVICE_VERSION: ${PAYMENT_SERVICE_VERSION:-1.0.0}
+      DATABASE_URL: postgresql://target:${TARGET_DB_PASSWORD:-target}@target-db:5432/payments
+      GATEWAY_URL: http://payment-gateway-mock:8085
+    ports:
+      - "8082:8082"
+    depends_on:
+      target-db:
+        condition: service_healthy
+      payment-gateway-mock:
+        condition: service_healthy
+
+  # Stand-in for a third-party payment API. It sends NO telemetry: a vendor is a black box,
+  # so Faultline only sees its effects through payment-service's client spans and metrics.
+  payment-gateway-mock:
+    <<: *service
+    build:
+      <<: *build
+      args:
+        SERVICE: payment-gateway-mock
+    environment:
+      PORT: 8085
+      OTEL_SDK_DISABLED: "true"
+      LOG_LEVEL: warn
+      GATEWAY_LATENCY_MS: ${GATEWAY_LATENCY_MS:-80}
+      GATEWAY_DECLINE_RATE: ${GATEWAY_DECLINE_RATE:-0.03}
+    ports:
+      - "8085:8085"
+
 volumes:
   target-db-data:
 
