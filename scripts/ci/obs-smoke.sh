@@ -53,7 +53,14 @@ log_found() {
 }
 datasources_ok() {
   local ok=0 body
-  for uid in prometheus loki tempo; do
+  # Prometheus and Loki implement Grafana's health API; the Tempo plugin does not, so Tempo
+  # is checked by calling it through Grafana's datasource proxy.
+  if curl -fsS --user "$GRAFANA_AUTH" "http://localhost:3000/api/datasources/proxy/uid/tempo/api/echo" >/dev/null; then
+    echo "  datasource tempo: OK (via proxy)"
+  else
+    echo "  datasource tempo: proxy call failed"; ok=1
+  fi
+  for uid in prometheus loki; do
     body="$(curl -sS --user "$GRAFANA_AUTH" "http://localhost:3000/api/datasources/uid/$uid/health" || true)"
     if jq -e '.status == "OK"' >/dev/null 2>&1 <<<"$body"; then
       echo "  datasource $uid: OK"
