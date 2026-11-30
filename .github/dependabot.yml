@@ -10,20 +10,42 @@ updates:
       actions:
         patterns: ["*"]
 
-  # Enable each block below when its manifest exists (Dependabot errors on missing directories).
-  # - package-ecosystem: uv
-  #   directory: /
-  #   schedule: { interval: weekly }
-  #   commit-message: { prefix: "chore(deps)" }
-  # - package-ecosystem: npm
-  #   directory: /
-  #   schedule: { interval: weekly }
-  #   commit-message: { prefix: "chore(deps)" }
-  # - package-ecosystem: gomod
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      python-dev-tools:
+        dependency-type: development
+      python-runtime:
+        dependency-type: production
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      web-dev-tools:
+        dependency-type: development
+      web-runtime:
+        dependency-type: production
+    ignore:
+      # typescript-eslint supports TypeScript < 6.1; unpin when it adds 7.x support.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker
+    directory: /apps/api
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+
+  # - package-ecosystem: gomod   (enable in M1 with the Go services)
   #   directories: ["/target-system/order-service", "/target-system/payment-service"]
-  #   schedule: { interval: weekly }
-  #   commit-message: { prefix: "chore(deps)" }
-  # - package-ecosystem: docker
-  #   directories: ["/apps/*", "/target-system/*"]
   #   schedule: { interval: weekly }
   #   commit-message: { prefix: "chore(deps)" }
