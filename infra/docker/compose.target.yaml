@@ -169,6 +169,26 @@ services:
     ports:
       - "8085:8085"
 
+  # Always-on traffic (ADR 0006): browse, orders, order lookups, and a baseline of bad requests.
+  load:
+    image: grafana/k6:1.0.0
+    restart: unless-stopped
+    command: ["run", "--quiet", "--out", "experimental-opentelemetry", "/scripts/traffic.js"]
+    environment:
+      LOAD_SCALE: ${LOAD_SCALE:-1}
+      K6_OTEL_GRPC_EXPORTER_ENDPOINT: otel-collector:4317
+      K6_OTEL_GRPC_EXPORTER_INSECURE: "true"
+      K6_OTEL_SERVICE_NAME: k6-load
+      K6_OTEL_METRIC_PREFIX: k6_
+      K6_OTEL_FLUSH_INTERVAL: 10s
+    volumes:
+      - ../../target-system/load:/scripts:ro
+    depends_on:
+      order-service:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+
 volumes:
   target-db-data:
   rabbitmq-data:

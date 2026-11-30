@@ -138,6 +138,12 @@ queue_metrics() {
 retry "one order = one trace across order, inventory, payment and notification-worker" one_trace_across_all_services
 retry "notification-worker sent the notification" notification_sent
 retry "RabbitMQ queue depth in Prometheus" queue_metrics
+
+load_running() {
+  curl -fsS -G http://localhost:9090/api/v1/query --data-urlencode 'query=sum(k6_http_reqs_total{job="k6-load"})' \
+    | jq -e '.data.result[0].value[1] | tonumber > 10'
+}
+retry "k6 load generator is sending traffic" load_running
 if gateway_sends_nothing >/dev/null; then pass "gateway mock sends no telemetry (black box)"; else fail "gateway mock sent telemetry"; fi
 
 # ---------------------------------------------------------------- fault switches

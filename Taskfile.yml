@@ -74,6 +74,16 @@ tasks:
     desc: End-to-end check of the target system and its telemetry
     cmds: [bash scripts/ci/target-smoke.sh]
 
+  load:scale:
+    desc: Change the always-on load (task load:scale SCALE=2 doubles it)
+    cmds: ["LOAD_SCALE={{.SCALE}} {{.TARGET}} up -d --no-deps load"]
+    requires:
+      vars: [SCALE]
+
+  load:pause:
+    desc: Stop the load generator (the services keep running)
+    cmds: ["{{.TARGET}} stop load"]
+
   chaos:on:
     desc: 'Switch a fault on, e.g. task chaos:on SERVICE=payment-service TYPE=error_rate PARAMS=''{"ratio":0.5}'''
     cmds:
