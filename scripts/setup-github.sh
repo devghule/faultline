@@ -21,6 +21,10 @@ gh api -X PUT "repos/$REPO/topics" \
   -f "names[]=opentelemetry" -f "names[]=incident-response" -f "names[]=chaos-engineering" \
   -f "names[]=fastapi" -f "names[]=kubernetes" >/dev/null 2>&1 && echo "  ✓ topics" || skip "topics"
 
+gh api -X PUT "repos/$REPO/actions/permissions/workflow" \
+  -f default_workflow_permissions=read -F can_approve_pull_request_reviews=true >/dev/null 2>&1 \
+  && echo "  ✓ Actions may open PRs (needed by release-please)" || skip "Actions PR permission (release-please)"
+
 # ---------------------------------------------------------------- security
 gh api -X PUT "repos/$REPO/vulnerability-alerts" >/dev/null 2>&1 && echo "  ✓ Dependabot alerts" || skip "Dependabot alerts"
 gh api -X PUT "repos/$REPO/automated-security-fixes" >/dev/null 2>&1 && echo "  ✓ Dependabot security updates" || skip "Dependabot security updates"
