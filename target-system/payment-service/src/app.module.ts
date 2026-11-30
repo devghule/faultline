@@ -1,9 +1,15 @@
 import { fileURLToPath } from "node:url";
 
-import { HealthModule, postgresHealthCheck, runMigrations } from "@faultline/service-kit";
+import {
+  ChaosModule,
+  HealthModule,
+  postgresHealthCheck,
+  runMigrations,
+} from "@faultline/service-kit";
 import { Inject, Module, type OnModuleInit } from "@nestjs/common";
 import type pg from "pg";
 
+import { CONFIG, type Config } from "./config.js";
 import { InfraModule, PG_POOL } from "./infra/infra.module.js";
 import { GatewayClient } from "./payments/gateway.client.js";
 import { PaymentsController } from "./payments/payments.controller.js";
@@ -13,6 +19,13 @@ export const MIGRATIONS_DIR = fileURLToPath(new URL("../migrations", import.meta
 
 @Module({
   imports: [
+    ChaosModule.register({
+      inject: [PG_POOL, CONFIG],
+      useFactory: (pool: pg.Pool, config: Config) => ({
+        supported: ["latency", "error_rate", "slow_query", "pool_exhaustion"],
+        db: { pool, connectionString: config.DATABASE_URL, lockableTables: ["payments"] },
+      }),
+    }),
     InfraModule,
     // The gateway is deliberately not a readiness check: a vendor outage must not take us out
     // of the load balancer, it must surface as failed payments.

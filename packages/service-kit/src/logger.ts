@@ -37,6 +37,8 @@ export class PinoNestLogger implements LoggerService {
     message: unknown,
     rest: unknown[],
   ): void {
+    // Nest's startup logs list modules and routes; the fault-switch ones must not reach the logs.
+    if (typeof message === "string" && /chaos/i.test(message)) return;
     // Nest passes the context name as the last string argument.
     const context = typeof rest.at(-1) === "string" ? (rest.at(-1) as string) : undefined;
     const fields = context ? { context } : {};

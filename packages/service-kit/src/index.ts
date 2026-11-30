@@ -26,3 +26,10 @@ export { requestLogger } from "./http/request-logger.js";
 export { ZodValidationPipe } from "./http/zod-pipe.js";
 export { logger, PinoNestLogger } from "./logger.js";
 export { isIgnoredPath } from "./otel/ignored-paths.js";
+export {
+  CHAOS_OPTIONS,
+  ChaosModule,
+  type ChaosModuleOptions,
+  type ChaosOptions,
+} from "./chaos/chaos.module.js";
+export { type ActiveFault, FAULT_TYPES, FaultRegistry, type FaultType } from "./chaos/faults.js";

@@ -4,8 +4,12 @@ from collections.abc import Callable
 
 from aiohttp import web
 
+from notification_worker.chaos import FaultRegistry, add_chaos_routes
 
-def create_app(is_ready: Callable[[], bool]) -> web.Application:
+
+def create_app(
+    is_ready: Callable[[], bool], faults: FaultRegistry | None = None
+) -> web.Application:
     async def healthz(_: web.Request) -> web.Response:
         return web.json_response({"status": "ok"})
 
@@ -22,4 +26,5 @@ def create_app(is_ready: Callable[[], bool]) -> web.Application:
     app = web.Application()
     app.router.add_get("/healthz", healthz)
     app.router.add_get("/readyz", readyz)
+    add_chaos_routes(app, faults or FaultRegistry())
     return app

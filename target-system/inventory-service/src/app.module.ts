@@ -1,10 +1,16 @@
 import { fileURLToPath } from "node:url";
 
-import { HealthModule, postgresHealthCheck, runMigrations } from "@faultline/service-kit";
+import {
+  ChaosModule,
+  HealthModule,
+  postgresHealthCheck,
+  runMigrations,
+} from "@faultline/service-kit";
 import { Inject, Module, type OnModuleInit } from "@nestjs/common";
 import { Redis } from "ioredis";
 import type pg from "pg";
 
+import { CONFIG, type Config } from "./config.js";
 import { InfraModule, PG_POOL, REDIS } from "./infra/infra.module.js";
 import { InventoryController } from "./inventory/inventory.controller.js";
 import { InventoryService } from "./inventory/inventory.service.js";
@@ -15,6 +21,13 @@ export const MIGRATIONS_DIR = fileURLToPath(new URL("../migrations", import.meta
 
 @Module({
   imports: [
+    ChaosModule.register({
+      inject: [PG_POOL, CONFIG],
+      useFactory: (pool: pg.Pool, config: Config) => ({
+        supported: ["latency", "error_rate", "slow_query", "pool_exhaustion"],
+        db: { pool, connectionString: config.DATABASE_URL, lockableTables: ["items"] },
+      }),
+    }),
     InfraModule,
     HealthModule.register({
       inject: [PG_POOL, REDIS],
