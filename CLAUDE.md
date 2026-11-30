@@ -12,8 +12,9 @@ build → improve AI → improve cloud → deploy. Milestones M0–M6 in ROADMAP
 - DB: Postgres + pgvector
 - LLM: **own provider layer** (budgets, fallback, cache, tracing, guardrails) + **LangGraph** for orchestration only. Never let a framework own guardrails or budgets
 - Providers: Gemini, Groq, OpenRouter free tiers via online APIs. No local models. Record/replay for evals
-- Target system: order-service (Go), payment-service (Go), inventory-service (NestJS), notification-worker (Python); RabbitMQ, Postgres, Redis
-- Observability: OpenTelemetry → Prometheus, Loki, Tempo, Grafana
+- Target system (ADR 0006): order-service (Go, stdlib net/http), payment-service (Go) + payment-gateway-mock (Go), inventory-service (NestJS, Postgres + Redis cache), notification-worker (Python, RabbitMQ). Sync HTTP for payment/inventory, async RabbitMQ for notifications. Always-on k6 load
+- Fault hooks: shared /chaos/faults API (CHAOS_ENABLED + X-Chaos-Token). /chaos routes are NEVER instrumented and no telemetry may name an active fault (ground-truth isolation)
+- Observability: all signals via OTLP → one OTel Collector → Prometheus, Loki, Tempo, Grafana; Prometheus rules + Alertmanager; deploys = Grafana annotations tagged `deploy`; every signal carries service.version
 - Frontend: React + Vite + TanStack Query (pnpm + Turborepo)
 - Chaos: own fault endpoints + Toxiproxy → Chaos Mesh (M5)
 - Infra: docker compose locally; k3s + Helm + Terraform on Oracle Cloud Always Free; Argo CD in M5

@@ -1,5 +1,7 @@
 # Architecture
 
+Target system and telemetry design: [ADR 0006](adr/0006-target-system-and-telemetry.md).
+
 > Living document. Update it when a milestone changes the shape of the system.
 
 ## Components
