@@ -1,3 +1,4 @@
+import { Redis } from "ioredis";
 import pg from "pg";
 
 export interface Deps {
@@ -18,6 +19,9 @@ export async function startDeps(): Promise<Deps> {
     await client.connect();
     await client.query("DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
     await client.end();
+    const redis = new Redis(TEST_REDIS_URL);
+    await redis.flushdb(); // cached items would otherwise outlive the wiped database
+    redis.disconnect();
     return { databaseUrl: TEST_DATABASE_URL, redisUrl: TEST_REDIS_URL, stop: async () => {} };
   }
 
