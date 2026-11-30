@@ -8,8 +8,10 @@
 # 4. probe endpoints produced no telemetry
 set -euo pipefail
 
-# name:port of each HTTP service under test
-read -r -a SERVICES <<<"${TARGET_SERVICES:-inventory-service:8083}"
+# name:port of each instrumented HTTP service under test
+read -r -a SERVICES <<<"${TARGET_SERVICES:-inventory-service:8083 payment-service:8082}"
+# services that must be ready but send no telemetry (third-party stand-ins)
+read -r -a READY_ONLY <<<"${TARGET_READY_ONLY:-payment-gateway-mock:8085}"
 
 pass() { echo "✓ $*"; }
 fail() { echo "✗ $*"; exit 1; }
@@ -34,7 +36,7 @@ expect_status() { # expected method url [body]
   pass "$method $url -> $got"
 }
 
-for svc in "${SERVICES[@]}"; do
+for svc in "${SERVICES[@]}" "${READY_ONLY[@]}"; do
   retry "${svc%%:*} ready" curl -fsS "http://localhost:${svc##*:}/readyz"
 done
 
@@ -48,6 +50,10 @@ done
 expect_status 200 POST "http://localhost:8083/reservations" "{\"orderId\":\"$run_id-1\",\"items\":[{\"sku\":\"SKU-1001\",\"qty\":1}]}"
 expect_status 404 GET "http://localhost:8083/items/NOPE"
 expect_status 204 DELETE "http://localhost:8083/reservations/$run_id-1"
+# payment-service: new charge, idempotent replay, validation
+expect_status 201 POST "http://localhost:8082/payments" "{\"orderId\":\"$run_id-pay\",\"amountCents\":1999}"
+expect_status 200 POST "http://localhost:8082/payments" "{\"orderId\":\"$run_id-pay\",\"amountCents\":1999}"
+expect_status 400 POST "http://localhost:8082/payments" '{"orderId":"","amountCents":0}'
 for svc in "${SERVICES[@]}"; do
   curl -fsS "http://localhost:${svc##*:}/healthz" >/dev/null
   curl -fsS "http://localhost:${svc##*:}/readyz" >/dev/null
@@ -87,6 +93,18 @@ for svc in "${SERVICES[@]}"; do
   retry "$name: logs with trace_id in Loki" has_logs_with_trace_id "$name"
 done
 if no_probe_metrics >/dev/null; then pass "no telemetry for /healthz, /readyz, /chaos"; else fail "probe endpoints produced metrics"; fi
+
+gateway_calls_traced_as_client_spans() {
+  curl -fsS -G http://localhost:3200/api/search \
+    --data-urlencode 'q={resource.service.name="payment-service" && kind=client && span.server.address="payment-gateway-mock"}' \
+    | jq -e '.traces | length > 0'
+}
+gateway_sends_nothing() {
+  curl -fsS -G http://localhost:9090/api/v1/query \
+    --data-urlencode 'query=count({job="target/payment-gateway-mock"})' | jq -e '.data.result | length == 0'
+}
+retry "payment-service traces its gateway calls (client spans)" gateway_calls_traced_as_client_spans
+if gateway_sends_nothing >/dev/null; then pass "gateway mock sends no telemetry (black box)"; else fail "gateway mock sent telemetry"; fi
 
 echo "--- memory use"
 docker stats --no-stream --format '{{.Name}}\t{{.MemUsage}}' | sort

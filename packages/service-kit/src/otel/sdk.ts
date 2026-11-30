@@ -78,7 +78,9 @@ export function startTelemetry(options: TelemetryOptions = telemetryOptionsFromE
         "@opentelemetry/instrumentation-dns": { enabled: false },
         "@opentelemetry/instrumentation-net": { enabled: false },
         "@opentelemetry/instrumentation-nestjs-core": { enabled: false },
-        // Keep route handler spans; drop one span per Express/Nest middleware layer.
+        // Express 5 routes through the `router` package, whose instrumentation emits one span per
+        // middleware layer. Express's own instrumentation already covers request handlers.
+        "@opentelemetry/instrumentation-router": { enabled: false },
         "@opentelemetry/instrumentation-express": { ignoreLayersType: ["middleware" as never] },
         "@opentelemetry/instrumentation-http": {
           ignoreIncomingRequestHook: (req) => isIgnoredPath(req.url),

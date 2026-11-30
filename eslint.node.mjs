@@ -22,5 +22,14 @@ export function nodeConfig(tsconfigRootDir) {
         "@typescript-eslint/no-unsafe-class-instance-assignment": "off",
       },
     },
+    {
+      // supertest response bodies are untyped; asserting on them is the point of the tests.
+      files: ["test/**/*.ts"],
+      rules: {
+        "@typescript-eslint/no-unsafe-member-access": "off",
+        "@typescript-eslint/no-unsafe-assignment": "off",
+        "@typescript-eslint/no-unsafe-argument": "off",
+      },
+    },
   );
 }
