@@ -1,0 +1,45 @@
+# Local development stack for Faultline.
+# Usage: task up | task down | task logs   (or: docker compose -f infra/docker/compose.yaml up -d --wait)
+#
+# Faultline's own infrastructure only. The target system and the observability stack
+# are added in M1 as separate compose files, so Faultline never shares a failure domain
+# with what it watches (ADR 0002).
+
+name: faultline
+
+services:
+  faultline-db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: ${FAULTLINE_DB_USER:-faultline}
+      POSTGRES_PASSWORD: ${FAULTLINE_DB_PASSWORD:-faultline}
+      POSTGRES_DB: ${FAULTLINE_DB_NAME:-faultline}
+    ports:
+      - "${FAULTLINE_DB_PORT:-5432}:5432"
+    volumes:
+      - faultline-db-data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  faultline-api:
+    build:
+      context: ../..
+      dockerfile: apps/api/Dockerfile
+    environment:
+      APP_ENV: development
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      FAULTLINE_DATABASE_URL: postgresql+psycopg://${FAULTLINE_DB_USER:-faultline}:${FAULTLINE_DB_PASSWORD:-faultline}@faultline-db:5432/${FAULTLINE_DB_NAME:-faultline}
+    ports:
+      - "${FAULTLINE_API_PORT:-8000}:8000"
+    depends_on:
+      faultline-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  faultline-db-data:

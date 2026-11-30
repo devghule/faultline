@@ -21,12 +21,25 @@ tasks:
         ignore_error: true
 
   up:
-    desc: Start the local stack
-    cmds: ["{{.COMPOSE}} up -d"]
+    desc: Build and start the local stack, waiting until every service is healthy
+    cmds: ["{{.COMPOSE}} up -d --build --wait"]
 
   down:
-    desc: Stop the local stack
+    desc: Stop the local stack (data is kept)
     cmds: ["{{.COMPOSE}} down"]
+
+  reset:
+    desc: Stop the local stack and delete its data volumes
+    prompt: This deletes the local Faultline database. Continue?
+    cmds: ["{{.COMPOSE}} down -v"]
+
+  ps:
+    desc: Show local stack status
+    cmds: ["{{.COMPOSE}} ps"]
+
+  db:shell:
+    desc: Open psql in the Faultline database
+    cmds: ["{{.COMPOSE}} exec faultline-db psql -U faultline -d faultline"]
 
   logs:
     desc: Tail local stack logs
