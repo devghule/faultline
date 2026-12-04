@@ -55,8 +55,13 @@ expect_status 201 POST "http://localhost:8082/payments" "{\"orderId\":\"$run_id-
 expect_status 200 POST "http://localhost:8082/payments" "{\"orderId\":\"$run_id-pay\",\"amountCents\":1999}"
 expect_status 400 POST "http://localhost:8082/payments" '{"orderId":"","amountCents":0}'
 # order-service: the full flow (inventory -> payment -> outbox -> RabbitMQ -> worker)
-order_body=$(curl -fsS -X POST -H 'content-type: application/json' \
-  -d '{"customerId":"smoke","items":[{"sku":"SKU-1004","qty":1}]}' "http://localhost:8081/orders")
+# The gateway mock declines a few % of charges (402, a normal business outcome): retry.
+for attempt in 1 2 3 4 5; do
+  order_body=$(curl -sS -X POST -H 'content-type: application/json' \
+    -d '{"customerId":"smoke","items":[{"sku":"SKU-1004","qty":1}]}' "http://localhost:8081/orders")
+  [ "$(jq -r .status <<<"$order_body")" = "confirmed" ] && break
+  echo "  attempt $attempt: $order_body"
+done
 order_id=$(jq -r .id <<<"$order_body")
 [ "$(jq -r .status <<<"$order_body")" = "confirmed" ] || fail "order not confirmed: $order_body"
 pass "POST /orders -> confirmed ($order_id)"
