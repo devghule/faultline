@@ -7,6 +7,7 @@ const LABELS: Record<TimelineEvent["kind"], string> = {
   deploy: "Deploy",
   metric_change: "Metric",
   status_change: "Status",
+  investigation: "AI",
 };
 
 export function Timeline({ events }: { events: TimelineEvent[] }) {

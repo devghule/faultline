@@ -12,7 +12,12 @@ interface RequestOptions {
   timeoutMs?: number;
 }
 
-async function request<T>(method: "GET" | "POST", path: string, opts: RequestOptions): Promise<T> {
+async function request<T>(
+  method: "GET" | "POST",
+  path: string,
+  opts: RequestOptions,
+  body?: unknown,
+): Promise<T> {
   const response = await fetch(path, {
     method,
     credentials: "same-origin",
@@ -20,7 +25,9 @@ async function request<T>(method: "GET" | "POST", path: string, opts: RequestOpt
       Accept: "application/json",
       // State-changing calls must carry this; the API rejects them otherwise (CSRF).
       ...(method === "POST" ? { "X-Requested-With": "faultline" } : {}),
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
     },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     signal: AbortSignal.timeout(opts.timeoutMs ?? 8000),
   });
   if (!response.ok) {
@@ -38,8 +45,8 @@ export function getJson<T>(path: string, opts: RequestOptions = {}): Promise<T> 
   return request<T>("GET", path, opts);
 }
 
-export function postJson<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  return request<T>("POST", path, opts);
+export function postJson<T>(path: string, body?: unknown, opts: RequestOptions = {}): Promise<T> {
+  return request<T>("POST", path, opts, body);
 }
 
 export function isUnauthorized(error: unknown): boolean {
