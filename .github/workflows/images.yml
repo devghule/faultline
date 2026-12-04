@@ -86,3 +86,45 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  # GitOps (ADR 0010): main is protected, so image tags go to the unprotected deploy
+  # branch, which Argo CD reads values from. Each values file is copied from main and
+  # only image.tag is changed; everything else is reviewed on main through PRs.
+  deploy-values:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Publish image tags to the deploy branch
+        env:
+          SHA: ${{ github.sha }}
+          DEPLOY: ${{ runner.temp }}/deploy
+        run: |
+          git config --global user.name "faultline-deploy"
+          git config --global user.email "deploy@users.noreply.github.com"
+          if git fetch -q origin deploy; then
+            git worktree add -q "$DEPLOY" FETCH_HEAD
+          else
+            git worktree add -q --orphan -b deploy "$DEPLOY"
+          fi
+          mkdir -p "$DEPLOY/infra/argocd/values"
+          for f in infra/argocd/values/*.yaml; do
+            out="$DEPLOY/$f"
+            cp "$f" "$out"
+            if yq -e 'has("image")' "$out" >/dev/null 2>&1; then
+              yq -i ".image.tag = \"$SHA\"" "$out"
+            fi
+          done
+          cd "$DEPLOY"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "deploy values unchanged"
+            exit 0
+          fi
+          git commit -qm "deploy: images $SHA"
+          git push -q origin HEAD:deploy

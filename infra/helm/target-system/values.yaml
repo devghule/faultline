@@ -17,6 +17,8 @@ createSecret: false
 devSecrets:
   DB_PASSWORD: target
   CHAOS_TOKEN: local-dev-chaos-token
+  GRAFANA_ADMIN_USER: admin
+  GRAFANA_ADMIN_PASSWORD: admin
 
 versions:
   order-service: 1.0.0
@@ -48,3 +50,16 @@ resources:
     limits: { memory: 1536Mi } # room for the memory_leak fault (max 1000 MB)
   db:
     requests: { cpu: 100m, memory: 256Mi }
+
+# Canary deploys with Argo Rollouts (ADR 0010); needs the Rollouts controller.
+rollouts:
+  enabled: false
+  replicas: 2
+  pause: 3m
+  maxErrorRatio: 0.05
+
+# Each new version posts a Grafana deploy annotation (tags: deploy, <service>,
+# version:<v>), as scripts/deploy-target.sh does with compose.
+deployAnnotations:
+  enabled: true
+  grafanaUrl: http://grafana.observability.svc.cluster.local:3000

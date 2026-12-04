@@ -8,6 +8,11 @@
   "LOG_LEVEL" "info" -}}
 {{- $dbUrl := printf "postgresql://target:$(DB_PASSWORD)@target-db:5432/%s" -}}
 {{- $node := dict "requests" .Values.resources.service.requests "limits" .Values.resources.service.limits -}}
+{{- $ro := .Values.rollouts -}}
+{{- define "target.rollout" -}}
+{{- /* "{}" when disabled: an empty map is false, so lib.app renders a Deployment. */}}
+{{- if .ro.enabled }}{{ dict "analysisTemplate" "error-ratio" "version" .version "pause" .ro.pause | toJson }}{{ else }}{}{{ end -}}
+{{- end -}}
 
 {{- include "lib.app" (dict "root" $ "name" "target-db" "app" (dict
   "image" "postgres:17-alpine"
@@ -60,6 +65,8 @@
                      "DATABASE_URL" (printf $dbUrl "payments") "GATEWAY_URL" "http://payment-gateway-mock:8085") $common)
   "secretEnv" (list $secret)
   "probe" (dict "path" "/healthz" "port" 8082)
+  "replicas" (ternary $ro.replicas 1 $ro.enabled)
+  "rollout" (include "target.rollout" (dict "ro" $ro "version" (index $.Values.versions "payment-service")) | fromJson)
   "resources" $node)) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "inventory-service" "app" (dict
@@ -70,6 +77,8 @@
                      "DATABASE_URL" (printf $dbUrl "inventory") "REDIS_URL" "redis://inventory-cache:6379") $common)
   "secretEnv" (list $secret)
   "probe" (dict "path" "/healthz" "port" 8083)
+  "replicas" (ternary $ro.replicas 1 $ro.enabled)
+  "rollout" (include "target.rollout" (dict "ro" $ro "version" (index $.Values.versions "inventory-service")) | fromJson)
   "resources" $node)) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "order-service" "app" (dict
@@ -81,6 +90,8 @@
                      "PAYMENT_URL" "http://payment-api:8082" "RABBITMQ_URL" "amqp://guest:guest@rabbitmq:5672") $common)
   "secretEnv" (list $secret)
   "probe" (dict "path" "/healthz" "port" 8081)
+  "replicas" (ternary $ro.replicas 1 $ro.enabled)
+  "rollout" (include "target.rollout" (dict "ro" $ro "version" (index $.Values.versions "order-service")) | fromJson)
   "resources" $node)) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "notification-worker" "app" (dict

@@ -1,0 +1,17 @@
+#cloud-config
+# Single-node k3s (ADR 0010). Traefik stays on (ingress); kubeconfig readable by ubuntu.
+package_update: true
+packages: [curl, jq]
+write_files:
+  - path: /etc/rancher/k3s/config.yaml
+    content: |
+      write-kubeconfig-mode: "0640"
+      tls-san:
+        - k3s
+      # servicelb stays on: it binds 80/443 on the node for Traefik.
+runcmd:
+  # Ubuntu on OCI ships restrictive iptables rules; open the ports the security list allows.
+  - iptables -I INPUT 6 -p tcp -m multiport --dports 80,443,6443 -j ACCEPT
+  - netfilter-persistent save || true
+  - curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="${k3s_version}" sh -s - server
+  - chgrp ubuntu /etc/rancher/k3s/k3s.yaml

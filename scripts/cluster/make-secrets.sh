@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Writes the cluster's SOPS-encrypted Secrets (ADR 0010). Plaintext never touches the repo.
+#   bash scripts/cluster/make-secrets.sh [.env]
+# Reads from .env: GITHUB_OAUTH_CLIENT_ID, GITHUB_OAUTH_CLIENT_SECRET, ALLOWED_GITHUB_LOGINS,
+# GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, DUCKDNS_TOKEN, DUCKDNS_DOMAIN.
+# Generates random DB passwords, session secret, webhook and chaos tokens, Grafana password.
+# Needs: sops, age (age-keygen), openssl.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+ENV_FILE="${1:-.env}"
+KEY_FILE="${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}"
+OUT=infra/secrets
+
+for tool in sops age-keygen openssl; do
+  command -v "$tool" >/dev/null || { echo "missing $tool (see infra/secrets/README.md)" >&2; exit 1; }
+done
+if ls "$OUT"/*.enc.yaml >/dev/null 2>&1 && [ "${ROTATE:-}" != 1 ]; then
+  echo "encrypted secrets already exist; edit them with sops, or ROTATE=1 to regenerate all" >&2
+  exit 1
+fi
+
+# Read only the variables we need from .env (no sourcing: values may contain $ or quotes).
+get() { grep -E "^$1=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d '\r' | sed -e 's/^"//' -e 's/"$//'; }
+rand() { openssl rand -hex 24; }
+
+if [ ! -f "$KEY_FILE" ]; then
+  mkdir -p "$(dirname "$KEY_FILE")"
+  age-keygen -o "$KEY_FILE" 2>/dev/null
+  chmod 600 "$KEY_FILE"
+  echo "created age key $KEY_FILE (back it up somewhere safe; it decrypts the cluster secrets)"
+fi
+recipient="$(grep -o 'age1[0-9a-z]*' "$KEY_FILE" | head -1)"
+sed -i.bak "s/age: .*/age: $recipient/" .sops.yaml && rm -f .sops.yaml.bak
+
+webhook="$(rand)"
+grafana_user="admin"
+grafana_password="$(rand)"
+
+secret() { # file namespace name then KEY=VALUE lines on stdin
+  local file="$OUT/$1.enc.yaml"
+  {
+    printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: %s\n  namespace: %s\ntype: Opaque\nstringData:\n' "$3" "$2"
+    while IFS='=' read -r k v; do
+      # YAML single quotes: only a quote needs escaping (doubled).
+      [ -n "$k" ] && printf "  %s: '%s'\n" "$k" "${v//\'/\'\'}"
+    done
+  } | sops --encrypt --filename-override "$file" --input-type yaml --output-type yaml /dev/stdin >"$file.tmp"
+  mv "$file.tmp" "$file"
+  echo "wrote $file"
+}
+
+secret faultline faultline faultline-secrets <<EOT
+DB_PASSWORD=$(rand)
+SESSION_SECRET=$(rand)$(rand)
+ALERT_WEBHOOK_TOKEN=$webhook
+GITHUB_OAUTH_CLIENT_ID=$(get GITHUB_OAUTH_CLIENT_ID)
+GITHUB_OAUTH_CLIENT_SECRET=$(get GITHUB_OAUTH_CLIENT_SECRET)
+GRAFANA_ADMIN_USER=$grafana_user
+GRAFANA_ADMIN_PASSWORD=$grafana_password
+GEMINI_API_KEY=$(get GEMINI_API_KEY)
+GROQ_API_KEY=$(get GROQ_API_KEY)
+OPENROUTER_API_KEY=$(get OPENROUTER_API_KEY)
+EOT
+secret target target target-secrets <<EOT
+DB_PASSWORD=$(rand)
+CHAOS_TOKEN=$(rand)
+GRAFANA_ADMIN_USER=$grafana_user
+GRAFANA_ADMIN_PASSWORD=$grafana_password
+EOT
+secret observability observability observability-secrets <<EOT
+GF_SECURITY_ADMIN_USER=$grafana_user
+GF_SECURITY_ADMIN_PASSWORD=$grafana_password
+faultline-webhook-token=$webhook
+EOT
+secret duckdns duckdns duckdns <<EOT
+DUCKDNS_TOKEN=$(get DUCKDNS_TOKEN)
+DUCKDNS_DOMAIN=$(get DUCKDNS_DOMAIN)
+EOT
+
+cat >"$OUT/secret-generator.yaml" <<'EOT'
+apiVersion: viaduct.ai/v1
+kind: ksops
+metadata:
+  name: cluster-secrets
+  annotations:
+    config.kubernetes.io/function: |
+      exec:
+        path: ksops
+files:
+  - faultline.enc.yaml
+  - target.enc.yaml
+  - observability.enc.yaml
+  - duckdns.enc.yaml
+EOT
+cat >"$OUT/kustomization.yaml" <<'EOT'
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+generators:
+  - secret-generator.yaml
+EOT
+echo "done. Grafana login: $grafana_user / (in the encrypted files: sops -d $OUT/observability.enc.yaml)"

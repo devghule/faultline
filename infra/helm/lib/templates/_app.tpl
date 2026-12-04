@@ -6,7 +6,7 @@ and a ClusterIP Service for its ports.
 
 app fields: image, command, args, ports [{name, port}], env {K: V}, secretEnv [secret names],
 probe {path, port} or {exec}, initContainers [raw], volumes [{name, configMap|secret, mountPath, subPath?}],
-storage {size, mountPath}, resources, replicas, podLabels, securityContext, serviceAliases.
+storage {size, mountPath}, rollout {analysisTemplate, version, pause}, resources, replicas, podLabels, securityContext, serviceAliases.
 */}}
 {{- define "lib.labels" -}}
 app.kubernetes.io/name: {{ .name }}
@@ -19,7 +19,8 @@ app.kubernetes.io/managed-by: {{ .root.Release.Service }}
 {{- $name := .name -}}
 {{- $app := .app -}}
 {{- $kind := ternary "StatefulSet" "Deployment" (hasKey $app "storage") -}}
-apiVersion: apps/v1
+{{- if $app.rollout }}{{ $kind = "Rollout" }}{{ end -}}
+apiVersion: {{ ternary "argoproj.io/v1alpha1" "apps/v1" (eq $kind "Rollout") }}
 kind: {{ $kind }}
 metadata:
   name: {{ $name }}
@@ -28,6 +29,24 @@ spec:
   replicas: {{ $app.replicas | default 1 }}
   {{- if eq $kind "StatefulSet" }}
   serviceName: {{ $name }}
+  {{- else if eq $kind "Rollout" }}
+  {{- /* Canary (ADR 0010): half the pods on the new version while Prometheus checks its
+  error rate; the analysis failing aborts and rolls back. */}}
+  strategy:
+    canary:
+      analysis:
+        templates:
+          - templateName: {{ $app.rollout.analysisTemplate }}
+        startingStep: 1
+        args:
+          - name: service
+            value: {{ $name }}
+          - name: version
+            value: {{ $app.rollout.version | quote }}
+      steps:
+        - setWeight: 50
+        - pause: { duration: {{ $app.rollout.pause | default "3m" }} }
+        - setWeight: 100
   {{- else }}
   strategy:
     type: {{ ternary "Recreate" "RollingUpdate" (default false $app.recreate) }}

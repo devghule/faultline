@@ -281,6 +281,39 @@ jobs:
             done
           done
 
+  infra:
+    name: Infrastructure as code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.13.4
+      - name: Terraform fmt and validate
+        run: |
+          terraform fmt -check -recursive infra/terraform
+          for dir in infra/terraform/oci infra/terraform/state-bucket; do
+            terraform -chdir="$dir" init -backend=false -input=false >/dev/null
+            terraform -chdir="$dir" validate
+          done
+      - name: Install kubeconform
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz \
+            | sudo tar xz -C /usr/local/bin kubeconform
+      - name: Render charts with production values and check manifests
+        run: |
+          schemas=(-schema-location default
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json')
+          for pair in observability:observability target-system:target-system faultline:faultline; do
+            chart="${pair%%:*}"
+            helm dependency build "infra/helm/$chart" >/dev/null
+            helm template "$chart" "infra/helm/$chart" -f "infra/argocd/values/${pair##*:}.yaml" \
+              | kubeconform -strict -summary "${schemas[@]}"
+          done
+          kubeconform -strict -summary "${schemas[@]}" infra/argocd/root.yaml infra/argocd/apps infra/argocd/cluster
+      - name: Shell scripts
+        run: shellcheck -S warning scripts/cluster/*.sh scripts/ci/*.sh
+
   observability-config:
     name: Observability config (promtool, amtool, dashboards)
     runs-on: ubuntu-latest
@@ -320,6 +353,7 @@ jobs:
         target-smoke,
         faultline-e2e,
         k8s-deploy,
+        infra,
         observability-config,
       ]
     if: always()
