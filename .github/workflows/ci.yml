@@ -200,6 +200,37 @@ jobs:
           docker compose -f infra/docker/compose.target.yaml down -v
           docker compose -f infra/docker/compose.observability.yaml down -v
 
+  faultline-e2e:
+    name: Faultline end-to-end test
+    needs: [detect, python]
+    if: needs.detect.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      FAULTLINE_AUTH_MODE: disabled
+      AUTO_RESOLVE_AFTER_S: "30"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start observability, Faultline and the target system
+        run: |
+          docker network create faultline-net
+          docker compose -f infra/docker/compose.observability.yaml up -d --wait --wait-timeout 180
+          docker compose -f infra/docker/compose.yaml up -d --build --wait --wait-timeout 240
+          docker compose -f infra/docker/compose.target.yaml up -d --build --wait --wait-timeout 300
+      - name: Fault -> alerts -> incident with timeline, evidence and graph -> auto-resolve
+        run: bash scripts/ci/faultline-e2e.sh
+      - name: Logs on failure
+        if: failure()
+        run: |
+          docker compose -f infra/docker/compose.yaml logs --no-color --tail=300
+          docker compose -f infra/docker/compose.observability.yaml logs --no-color --tail=80 alertmanager prometheus
+      - name: Tear down
+        if: always()
+        run: |
+          docker compose -f infra/docker/compose.target.yaml down -v
+          docker compose -f infra/docker/compose.yaml down -v
+          docker compose -f infra/docker/compose.observability.yaml down -v
+
   observability-config:
     name: Observability config (promtool, amtool, dashboards)
     runs-on: ubuntu-latest
@@ -237,6 +268,7 @@ jobs:
         stack-smoke,
         obs-smoke,
         target-smoke,
+        faultline-e2e,
         observability-config,
       ]
     if: always()

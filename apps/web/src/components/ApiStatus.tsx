@@ -3,12 +3,12 @@ import { useHealth } from "@/hooks/useHealth";
 export function ApiStatus() {
   const { data, isPending, isError } = useHealth();
 
-  if (isPending) return <p role="status">Checking API…</p>;
-  if (isError) return <p role="alert">API unreachable</p>;
+  if (isPending) return <span role="status">Checking API…</span>;
+  if (isError) return <span role="alert">API unreachable</span>;
 
   return (
-    <p role="status">
+    <span role="status" className="api-status">
       API {data.status} · v{data.version} · {data.env}
-    </p>
+    </span>
   );
 }
