@@ -1,0 +1,81 @@
+{{- $img := printf "%s/faultline-api:%s" .Values.image.registry .Values.image.tag -}}
+{{- $secret := .Values.secretName -}}
+{{- $env := dict
+  "APP_ENV" "production"
+  "LOG_LEVEL" "info"
+  "FAULTLINE_DATABASE_URL" "postgresql+psycopg://faultline:$(DB_PASSWORD)@faultline-db:5432/faultline"
+  "PROMETHEUS_URL" .Values.backends.prometheus
+  "LOKI_URL" .Values.backends.loki
+  "TEMPO_URL" .Values.backends.tempo
+  "GRAFANA_URL" .Values.backends.grafana
+  "GRAFANA_PUBLIC_URL" .Values.grafanaPublicUrl
+  "FAULTLINE_AUTH_MODE" .Values.auth.mode
+  "ALLOWED_GITHUB_LOGINS" .Values.auth.allowedLogins
+  "UI_BASE_URL" .Values.publicUrl
+  "API_BASE_URL" .Values.publicUrl
+  "AUTO_RESOLVE_AFTER_S" .Values.autoResolveAfterS
+  "LLM_PROVIDER_ORDER" .Values.llm.providerOrder
+  "LLM_MODE" .Values.llm.mode
+  "LLM_MAX_DAILY_TOKENS" .Values.llm.maxDailyTokens
+  "INVESTIGATE_AUTOMATICALLY" (toString .Values.llm.investigateAutomatically) -}}
+{{- $waitForMigrations := list (dict
+  "name" "wait-for-migrations"
+  "image" $img
+  "command" (list "sh" "-c" "until alembic current 2>/dev/null | grep -q '(head)'; do echo waiting for migrations; sleep 3; done")
+  "env" (list (dict "name" "DB_PASSWORD" "valueFrom" (dict "secretKeyRef" (dict "name" $secret "key" "DB_PASSWORD")))
+              (dict "name" "FAULTLINE_DATABASE_URL" "value" "postgresql+psycopg://faultline:$(DB_PASSWORD)@faultline-db:5432/faultline"))) -}}
+
+{{- include "lib.app" (dict "root" $ "name" "faultline-db" "app" (dict
+  "image" "pgvector/pgvector:pg17"
+  "command" (list "sh" "-c" "export POSTGRES_PASSWORD=$DB_PASSWORD; exec docker-entrypoint.sh postgres")
+  "ports" (list (dict "name" "postgres" "port" 5432))
+  "env" (dict "POSTGRES_USER" "faultline" "POSTGRES_DB" "faultline" "PGDATA" "/var/lib/postgresql/data/pgdata")
+  "secretEnv" (list $secret)
+  "probe" (dict "exec" (list "pg_isready" "-U" "faultline" "-d" "faultline") "initialDelay" 20)
+  "volumes" (list (dict "name" "init" "configMap" "faultline-db-init" "mountPath" "/docker-entrypoint-initdb.d"))
+  "storage" (dict "size" .Values.storage.db "mountPath" "/var/lib/postgresql/data")
+  "resources" (dict "requests" (dict "cpu" "100m" "memory" "256Mi")))) }}
+---
+{{ include "lib.app" (dict "root" $ "name" "faultline-api" "app" (dict
+  "image" $img
+  "ports" (list (dict "name" "http" "port" 8000))
+  "env" $env
+  "secretEnv" (list $secret)
+  "initContainers" $waitForMigrations
+  "probe" (dict "path" "/healthz" "port" 8000)
+  "resources" (dict "requests" (dict "cpu" "100m" "memory" "256Mi")))) }}
+---
+{{ include "lib.app" (dict "root" $ "name" "faultline-worker" "app" (dict
+  "image" $img
+  "command" (list "procrastinate" "--app=faultline_api.jobs.app" "worker")
+  "env" $env
+  "secretEnv" (list $secret)
+  "initContainers" $waitForMigrations
+  "resources" (dict "requests" (dict "cpu" "100m" "memory" "256Mi")))) }}
+---
+{{ include "lib.app" (dict "root" $ "name" "faultline-web" "app" (dict
+  "image" (printf "%s/faultline-web:%s" .Values.image.registry .Values.image.tag)
+  "ports" (list (dict "name" "http" "port" 8080))
+  "probe" (dict "path" "/" "port" 8080 "initialDelay" 5))) }}
+---
+{{- /* Migrations: a new Job per image tag (Jobs are immutable); retried until the DB is up. */}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: faultline-migrate-{{ .Values.image.tag | trunc 12 | replace "." "-" }}
+spec:
+  backoffLimit: 30
+  ttlSecondsAfterFinished: 86400
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: migrate
+          image: {{ $img }}
+          command: ["alembic", "upgrade", "head"]
+          env:
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: {{ $secret }}, key: DB_PASSWORD }
+            - name: FAULTLINE_DATABASE_URL
+              value: postgresql+psycopg://faultline:$(DB_PASSWORD)@faultline-db:5432/faultline

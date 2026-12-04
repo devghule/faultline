@@ -1,0 +1,46 @@
+image:
+  registry: ghcr.io/devghule
+  tag: latest
+
+# Public URLs (set per environment; the UI and API share one host behind the ingress).
+publicUrl: http://localhost:8080
+grafanaPublicUrl: http://localhost:3000
+
+# Observability endpoints (namespace observability).
+backends:
+  prometheus: http://prometheus.observability.svc.cluster.local:9090
+  loki: http://loki.observability.svc.cluster.local:3100
+  tempo: http://tempo.observability.svc.cluster.local:3200
+  grafana: http://grafana.observability.svc.cluster.local:3000
+
+auth:
+  mode: github # disabled on local clusters and CI
+  allowedLogins: devghule
+
+autoResolveAfterS: 300
+llm:
+  providerOrder: gemini,groq,openrouter
+  mode: live
+  maxDailyTokens: 500000
+  investigateAutomatically: true
+
+# Secret with DB_PASSWORD, SESSION_SECRET, ALERT_WEBHOOK_TOKEN, GITHUB_OAUTH_CLIENT_ID,
+# GITHUB_OAUTH_CLIENT_SECRET, GRAFANA_ADMIN_USER, GRAFANA_ADMIN_PASSWORD and the LLM API
+# keys (SOPS-provided). createSecret writes one from devSecrets for local clusters and CI.
+secretName: faultline-secrets
+createSecret: false
+devSecrets:
+  DB_PASSWORD: faultline
+  SESSION_SECRET: local-dev-session-secret-change-me
+  ALERT_WEBHOOK_TOKEN: local-dev-webhook-token
+  GRAFANA_ADMIN_USER: admin
+  GRAFANA_ADMIN_PASSWORD: admin
+
+ingress:
+  enabled: false
+  host: faultline.example.duckdns.org
+  clusterIssuer: letsencrypt
+  className: traefik
+
+storage:
+  db: 2Gi

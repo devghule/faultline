@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: toxiproxy-config
+data:
+  toxiproxy.json: |-
+{{ .Files.Get "files/toxiproxy.json" | indent 4 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: target-postgres-init
+data:
+{{ (.Files.Glob "files/target-postgres/*").AsConfig | indent 2 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: k6-scripts
+data:
+{{ (.Files.Glob "files/load/*.js").AsConfig | indent 2 }}
+{{- if .Values.createSecret }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Values.secretName }}
+  annotations:
+    faultline.dev/dev-only: "true"
+type: Opaque
+stringData:
+  {{- toYaml .Values.devSecrets | nindent 2 }}
+{{- end }}

@@ -1,0 +1,50 @@
+# Images: CI pushes ghcr.io/<owner>/faultline-<service>:<sha> (ADR 0010).
+image:
+  registry: ghcr.io/devghule
+  tag: latest
+
+# Where the OpenTelemetry Collector runs (an ExternalName keeps the hostname otel-collector).
+otelCollectorHost: otel-collector.observability.svc.cluster.local
+
+# Fault switches (ADR 0006). Endpoints stay cluster-internal; never exposed by ingress.
+chaos:
+  enabled: true
+
+# Secret with DB_PASSWORD, CHAOS_TOKEN, RABBITMQ_URL_* (SOPS-provided in the cluster).
+# createSecret: true writes one from devSecrets for local clusters and CI only.
+secretName: target-secrets
+createSecret: false
+devSecrets:
+  DB_PASSWORD: target
+  CHAOS_TOKEN: local-dev-chaos-token
+
+versions:
+  order-service: 1.0.0
+  payment-service: 1.0.0
+  inventory-service: 1.0.0
+  notification-worker: 1.0.0
+
+# Bad-deploy fault (ADR 0009): share of requests a defective release fails.
+defectRates:
+  order-service: "0"
+  payment-service: "0"
+  inventory-service: "0"
+
+gateway:
+  latencyMs: 80
+  declineRate: "0.03"
+
+load:
+  enabled: true
+  scale: 1
+
+storage:
+  db: 2Gi
+  rabbitmq: 1Gi
+
+resources:
+  service:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 1536Mi } # room for the memory_leak fault (max 1000 MB)
+  db:
+    requests: { cpu: 100m, memory: 256Mi }
