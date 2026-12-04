@@ -16,7 +16,8 @@
   "ports" (list (dict "name" "http" "port" 9090))
   "probe" (dict "path" "/-/ready" "port" 9090)
   "volumes" (list (dict "name" "config" "configMap" "prometheus-config" "mountPath" "/etc/prometheus/prometheus.yml" "subPath" "prometheus.yml")
-                  (dict "name" "rules" "configMap" "prometheus-rules" "mountPath" "/etc/prometheus/rules"))
+                  (dict "name" "rules" "configMap" "prometheus-rules" "mountPath" "/etc/prometheus/rules")
+                  (dict "name" "scrape" "configMap" "prometheus-k8s-scrape" "mountPath" "/etc/prometheus/scrape.d"))
   "storage" (dict "size" .Values.storage.prometheus "mountPath" "/prometheus")
   "podSecurityContext" (dict "fsGroup" 65534)
   "resources" (dict "requests" (dict "cpu" "200m" "memory" "512Mi")))) }}
@@ -61,6 +62,14 @@
                   (dict "name" "dashboards" "configMap" "grafana-dashboards" "mountPath" "/var/lib/grafana/dashboards"))
   "storage" (dict "size" .Values.storage.grafana "mountPath" "/var/lib/grafana")
   "podSecurityContext" (dict "fsGroup" 472))) }}
+---
+{{ include "lib.app" (dict "root" $ "name" "kube-state-metrics" "app" (dict
+  "image" "registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.16.0"
+  "args" (list "--resources=pods" (printf "--namespaces=%s" (join "," .Values.kubeStateMetrics.namespaces)) "--port=8080" "--telemetry-port=8081")
+  "ports" (list (dict "name" "http" "port" 8080))
+  "serviceAccount" "kube-state-metrics"
+  "probe" (dict "path" "/healthz" "port" 8080)
+  "securityContext" (dict "runAsNonRoot" true "runAsUser" 65534 "readOnlyRootFilesystem" true "allowPrivilegeEscalation" false))) }}
 {{- range $name, $target := .Values.externalNames }}
 ---
 {{ include "lib.externalName" (dict "name" $name "target" $target) }}

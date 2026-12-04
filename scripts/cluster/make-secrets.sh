@@ -34,6 +34,7 @@ recipient="$(grep -o 'age1[0-9a-z]*' "$KEY_FILE" | head -1)"
 sed -i.bak "s/age: .*/age: $recipient/" .sops.yaml && rm -f .sops.yaml.bak
 
 webhook="$(rand)"
+automation="$(rand)"
 grafana_user="admin"
 grafana_password="$(rand)"
 
@@ -54,6 +55,7 @@ secret faultline faultline faultline-secrets <<EOT
 DB_PASSWORD=$(rand)
 SESSION_SECRET=$(rand)$(rand)
 ALERT_WEBHOOK_TOKEN=$webhook
+AUTOMATION_TOKEN=$automation
 GITHUB_OAUTH_CLIENT_ID=$(get GITHUB_OAUTH_CLIENT_ID)
 GITHUB_OAUTH_CLIENT_SECRET=$(get GITHUB_OAUTH_CLIENT_SECRET)
 GRAFANA_ADMIN_USER=$grafana_user
@@ -62,9 +64,10 @@ GEMINI_API_KEY=$(get GEMINI_API_KEY)
 GROQ_API_KEY=$(get GROQ_API_KEY)
 OPENROUTER_API_KEY=$(get OPENROUTER_API_KEY)
 EOT
+chaos_token="$(rand)"
 secret target target target-secrets <<EOT
 DB_PASSWORD=$(rand)
-CHAOS_TOKEN=$(rand)
+CHAOS_TOKEN=$chaos_token
 GRAFANA_ADMIN_USER=$grafana_user
 GRAFANA_ADMIN_PASSWORD=$grafana_password
 EOT
@@ -72,6 +75,10 @@ secret observability observability observability-secrets <<EOT
 GF_SECURITY_ADMIN_USER=$grafana_user
 GF_SECURITY_ADMIN_PASSWORD=$grafana_password
 faultline-webhook-token=$webhook
+EOT
+secret chaos-lab chaos-lab chaos-lab-secrets <<EOT
+CHAOS_TOKEN=$chaos_token
+FAULTLINE_TOKEN=$automation
 EOT
 secret duckdns duckdns duckdns <<EOT
 DUCKDNS_TOKEN=$(get DUCKDNS_TOKEN)
@@ -91,6 +98,7 @@ files:
   - faultline.enc.yaml
   - target.enc.yaml
   - observability.enc.yaml
+  - chaos-lab.enc.yaml
   - duckdns.enc.yaml
 EOT
 cat >"$OUT/kustomization.yaml" <<'EOT'

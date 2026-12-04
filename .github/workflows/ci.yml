@@ -268,7 +268,13 @@ jobs:
             helm template "$chart" "infra/helm/$chart" --set createSecret=true --set ingress.enabled=true \
               | kubeconform -strict -summary -kubernetes-version 1.33.0
           done
-      - name: Install on k3d and smoke-test
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --frozen
+      - name: Install on k3d, smoke-test, and check a Chaos Mesh fault end to end
+        env:
+          CHAOS_MESH: "1"
         run: bash scripts/ci/k8s-deploy-test.sh
       - name: Cluster state on failure
         if: failure()
@@ -304,9 +310,9 @@ jobs:
         run: |
           schemas=(-schema-location default
             -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json')
-          for pair in observability:observability target-system:target-system faultline:faultline; do
+          for pair in observability:observability target-system:target-system faultline:faultline chaos-lab:chaos-lab; do
             chart="${pair%%:*}"
-            helm dependency build "infra/helm/$chart" >/dev/null
+            if grep -q dependencies "infra/helm/$chart/Chart.yaml"; then helm dependency build "infra/helm/$chart" >/dev/null; fi
             helm template "$chart" "infra/helm/$chart" -f "infra/argocd/values/${pair##*:}.yaml" \
               | kubeconform -strict -summary "${schemas[@]}"
           done

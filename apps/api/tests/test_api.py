@@ -185,3 +185,17 @@ def test_github_oauth_flow(make_api: Factory) -> None:
         ).status_code
         == 403
     )
+
+
+def test_automation_token_for_the_chaos_lab(make_api: Factory) -> None:
+    client = make_api(**GH, automation_token="t0ken")
+    ok = client.get("/auth/me", headers={"Authorization": "Bearer t0ken"})
+    assert ok.json()["user"]["login"] == "chaos-lab"
+    assert (
+        client.get("/api/incidents", headers={"Authorization": "Bearer t0ken"}).status_code == 200
+    )
+    assert client.get("/auth/me", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    # Without a configured token, a bearer header grants nothing.
+    assert (
+        make_api(**GH).get("/auth/me", headers={"Authorization": "Bearer t0ken"}).status_code == 401
+    )

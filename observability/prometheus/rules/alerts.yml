@@ -113,6 +113,20 @@ groups:
         annotations:
           summary: "{{ $labels.job }}: {{ $value | humanize }} notification sends per second fail"
 
+  - name: kubernetes
+    rules:
+      # A target-system container restarted (crash, OOM kill, pod kill). Kubernetes only:
+      # the series come from kube-state-metrics. service = container name for Faultline.
+      - alert: PodRestarting
+        expr: |
+          label_replace(
+            sum by (container) (increase(kube_pod_container_status_restarts_total{namespace="target"}[5m])) > 0,
+            "service", "$1", "container", "(.*)"
+          )
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.container }} restarted {{ $value | humanize }} times in 5 minutes"
+
   - name: cache
     rules:
       # Most item-cache operations error: reads fall back to Postgres (slower, more DB load).

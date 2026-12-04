@@ -45,6 +45,9 @@ class Settings(BaseSettings):
     github_oauth_client_secret: SecretStr = SecretStr("")
     session_secret: SecretStr = SecretStr("change-me-in-dotenv-please")
     allowed_github_logins: str = ""  # comma-separated; empty = any GitHub user
+    # Machine access for the in-cluster Chaos Lab (ADR 0010): a request with
+    # "Authorization: Bearer <token>" acts as the user "chaos-lab". Empty disables it.
+    automation_token: SecretStr = SecretStr("")
     # AI investigator (ADR 0008). Providers without a key are skipped.
     llm_provider_order: str = "gemini,groq,openrouter"
     gemini_api_key: SecretStr = SecretStr("")

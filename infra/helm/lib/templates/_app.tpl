@@ -6,7 +6,7 @@ and a ClusterIP Service for its ports.
 
 app fields: image, command, args, ports [{name, port}], env {K: V}, secretEnv [secret names],
 probe {path, port} or {exec}, initContainers [raw], volumes [{name, configMap|secret, mountPath, subPath?}],
-storage {size, mountPath}, rollout {analysisTemplate, version, pause}, resources, replicas, podLabels, securityContext, serviceAliases.
+serviceAccount, storage {size, mountPath}, rollout {analysisTemplate, version, pause}, resources, replicas, podLabels, securityContext, serviceAliases.
 */}}
 {{- define "lib.labels" -}}
 app.kubernetes.io/name: {{ .name }}
@@ -64,6 +64,9 @@ spec:
         checksum/config: {{ toJson $app | sha256sum | trunc 16 }}
     spec:
       enableServiceLinks: false
+      {{- with $app.serviceAccount }}
+      serviceAccountName: {{ . }}
+      {{- end }}
       {{- with $app.podSecurityContext }}
       securityContext: {{- toYaml . | nindent 8 }}
       {{- end }}

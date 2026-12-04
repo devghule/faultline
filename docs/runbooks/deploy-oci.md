@@ -73,5 +73,8 @@ Open `https://<your-name>.duckdns.org` and sign in with GitHub.
 - **See a canary roll back:** in `infra/argocd/values/target-system.yaml` set
   `versions.payment-service: 1.1.0` and `defectRates.payment-service: "0.4"`, merge, and watch
   the analysis fail and the rollout abort; Faultline opens an incident citing the deploy.
+- **Chaos Lab on the cluster:** set `suspend: false` in `infra/argocd/values/chaos-lab.yaml`
+  for nightly captures with Chaos Mesh faults (pod kill, network delay, CPU stress). Results
+  land on the `chaos-lab-out` volume: `kubectl -n chaos-lab cp <pod>:/out ./captures`.
 - **Rotate a secret:** `sops infra/secrets/faultline.enc.yaml`, commit, merge.
 - **Cost:** ₹0. Stay within 4 OCPU / 24 GB / 200 GB; `terraform destroy` removes everything.

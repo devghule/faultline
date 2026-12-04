@@ -70,4 +70,23 @@ done
 [ "${n:-0}" -gt 0 ] && echo "prometheus: $n target series from the collector"
 curl -fsS "localhost:19090/api/v1/rules" | jq -e '[.data.groups[].rules[]] | length > 10' >/dev/null \
   && echo "prometheus: alert rules loaded"
+if [ "${CHAOS_MESH:-0}" = 1 ]; then
+  echo "--- Chaos Mesh: kill payment-service's container and watch the restart alert"
+  helm repo add chaos-mesh https://charts.chaos-mesh.org >/dev/null
+  helm install chaos-mesh chaos-mesh/chaos-mesh --version 2.7.2 -n chaos-mesh --create-namespace \
+    --set chaosDaemon.runtime=containerd --set chaosDaemon.socketPath=/run/k3s/containerd/containerd.sock \
+    --set dashboard.create=false --set dnsServer.create=false --wait --timeout 6m >/dev/null
+  uv run chaoslab inject pod_kill --target payment-service --backend k8s --duration 100
+  restarts=$(kubectl -n target get pods -l app.kubernetes.io/name=payment-service \
+    -o jsonpath='{.items[0].status.containerStatuses[0].restartCount}')
+  echo "payment-service restarts: $restarts"
+  [ "$restarts" -ge 1 ]
+  for _ in $(seq 1 30); do
+    firing=$(curl -fsS localhost:19090/api/v1/alerts | jq -r \
+      '[.data.alerts[] | select(.labels.alertname == "PodRestarting" and .labels.service == "payment-service")] | length')
+    [ "$firing" -gt 0 ] && break
+    sleep 10
+  done
+  [ "$firing" -gt 0 ] && echo "PodRestarting fired for payment-service (service label for Faultline)"
+fi
 echo "k8s deploy test passed"

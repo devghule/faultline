@@ -58,6 +58,7 @@ class Category(StrEnum):
     QUEUE_BACKLOG = "queue_backlog"
     RESOURCE_EXHAUSTION = "resource_exhaustion"
     NETWORK = "network"
+    CRASH_RESTART = "crash_restart"
     OTHER = "other"
 
 
