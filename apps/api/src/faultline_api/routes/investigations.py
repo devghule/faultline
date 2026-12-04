@@ -12,7 +12,13 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from faultline_api import jobs
-from faultline_api.auth import CurrentUser, current_user, require_csrf_header
+from faultline_api.auth import (
+    CurrentUser,
+    SignedInUser,
+    current_user,
+    require_csrf_header,
+    signed_in_user,
+)
 from faultline_api.db import get_session
 from faultline_api.investigation import find_similar
 from faultline_api.models import (
@@ -114,7 +120,7 @@ class RerunAccepted(BaseModel):
     response_model=RerunAccepted,
     dependencies=[Depends(require_csrf_header)],
 )
-async def rerun(incident_id: uuid.UUID, session: SessionDep, user: CurrentUser) -> RerunAccepted:
+async def rerun(incident_id: uuid.UUID, session: SessionDep, user: SignedInUser) -> RerunAccepted:
     await _incident(session, incident_id)
     investigation_id = await jobs.request_investigation(incident_id, "manual", user.login)
     if investigation_id is None:
@@ -134,7 +140,7 @@ class Vote(BaseModel):
     dependencies=[Depends(require_csrf_header)],
 )
 async def feedback(
-    hypothesis_id: uuid.UUID, body: Vote, session: SessionDep, user: CurrentUser
+    hypothesis_id: uuid.UUID, body: Vote, session: SessionDep, user: SignedInUser
 ) -> None:
     async with session.begin():
         if await session.get(HypothesisRow, hypothesis_id) is None:
@@ -161,7 +167,7 @@ async def similar(incident_id: uuid.UUID, session: SessionDep) -> list[SimilarIn
 
 @router.post(
     "/incidents/{incident_id}/benchmark-snapshot",
-    dependencies=[Depends(require_csrf_header)],
+    dependencies=[Depends(require_csrf_header), Depends(signed_in_user)],
 )
 async def snapshot(
     incident_id: uuid.UUID,

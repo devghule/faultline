@@ -7,7 +7,9 @@ import { ServiceGraphView } from "@/components/ServiceGraphView";
 import { SimilarIncidents } from "@/components/SimilarIncidents";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Timeline } from "@/components/Timeline";
+import { useMe } from "@/hooks/useAuth";
 import { useEvidence, useIncident, useServiceGraph, useTimeline } from "@/hooks/useIncidents";
+import { isGuest } from "@/types/auth";
 import { formatDateTime, formatDuration } from "@/utils/format";
 
 export function IncidentPage() {
@@ -16,6 +18,7 @@ export function IncidentPage() {
   const timeline = useTimeline(id);
   const evidence = useEvidence(id);
   const graph = useServiceGraph(id);
+  const me = useMe();
 
   if (incident.isPending) return <p role="status">Loading incident…</p>;
   if (incident.isError) return <p role="alert">Incident not found.</p>;
@@ -27,7 +30,7 @@ export function IncidentPage() {
       <header className="incident-head">
         <h1>{i.title}</h1>
         <StatusBadge status={i.status} />
-        {i.status !== "resolved" && <ResolveButton incidentId={i.id} />}
+        {i.status !== "resolved" && !isGuest(me.data) && <ResolveButton incidentId={i.id} />}
       </header>
       <p className="meta">
         {i.services.join(", ")} · opened {formatDateTime(i.opened_at)} ·{" "}
@@ -35,7 +38,11 @@ export function IncidentPage() {
         {i.resolved_by && ` · resolved by ${i.resolved_by}`} · {i.firing_count} of {i.alert_count}{" "}
         alerts firing
       </p>
-      <HypothesesPanel incidentId={i.id} evidence={evidence.data ?? []} />
+      <HypothesesPanel
+        incidentId={i.id}
+        evidence={evidence.data ?? []}
+        readOnly={isGuest(me.data)}
+      />
       <div className="grid">
         <section className="panel">
           <h2>Service graph</h2>
