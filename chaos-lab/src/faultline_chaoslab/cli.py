@@ -44,7 +44,19 @@ async def _run(args: argparse.Namespace, out: Path, repo_root: Path) -> int:
             if time.monotonic() > deadline:
                 logging.warning("time budget reached after %d scenarios", i - 1)
                 break
-            rec = await lab.run(scenario, out)
+            try:
+                rec = await lab.run(scenario, out)
+            except (httpx.HTTPError, TimeoutError, RuntimeError) as exc:
+                # One bad scenario must not end the batch: record it and move on.
+                logging.error("%s skipped: %s", scenario.id, exc)
+                skipped = {
+                    "scenario_id": scenario.id,
+                    "kind": scenario.kind,
+                    "skipped": str(exc)[:300],
+                }
+                with (out / "skipped.jsonl").open("a") as f:
+                    f.write(json.dumps(skipped) + "\n")
+                continue
             print(
                 json.dumps(
                     {

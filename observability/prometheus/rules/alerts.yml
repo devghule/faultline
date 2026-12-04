@@ -135,16 +135,15 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "{{ $labels.job }}: event loop p99 delay is {{ $value | humanizeDuration }}"
-      # Resident memory keeps rising (> 1 MiB/s over 5 min) or is very high: a leak or
-      # unbounded cache. deriv() on a gauge, so a single spike does not fire.
+      # Resident memory keeps rising (> 0.5 MiB/s sustained over 5 min): a leak or an
+      # unbounded cache. Growth only: freed memory is often not returned to the OS, so a
+      # level threshold would keep firing long after the cause is gone.
       - alert: MemoryGrowing
-        expr: |
-          max by (job) (deriv(process_memory_rss_bytes{job=~"target/.+"}[5m])) > 1048576
-          or max by (job) (process_memory_rss_bytes{job=~"target/.+"}) > 536870912
+        expr: max by (job) (deriv(process_memory_rss_bytes{job=~"target/.+"}[5m])) > 524288
         for: 2m
         labels: { severity: warning }
         annotations:
-          summary: "{{ $labels.job }}: resident memory is growing or above 512 MiB"
+          summary: "{{ $labels.job }}: resident memory keeps growing"
       - alert: ScrapeTargetDown
         expr: up{job=~"rabbitmq|otel-collector"} == 0
         for: 1m
