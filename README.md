@@ -81,6 +81,24 @@ task py:check    # ruff, mypy strict, pytest (same as CI)
 task down        # stop (task reset also deletes data)
 ```
 
+### Watch Faultline triage a fault (M2)
+
+```bash
+task all:up                      # observability + Faultline (API, worker) + target system with k6 load
+task web:dev                     # UI on http://localhost:5173 (sign in with GitHub, see below)
+scripts/chaos.sh on payment-service error_rate '{"ratio":0.5}' 180
+```
+
+Within about two minutes Alertmanager calls Faultline's webhook, the alerts are grouped
+into one incident (same service or one hop apart in the Tempo service graph, within 10
+minutes), and its page fills with a timeline, a service graph and evidence (metric
+windows, error traces, error logs, deploys) linking back to Grafana. Five minutes after
+the alerts clear, it auto-resolves.
+
+Sign-in: create a GitHub OAuth app with callback `http://localhost:8000/auth/github/callback`,
+put `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `SESSION_SECRET` and
+`ALLOWED_GITHUB_LOGINS` in `.env`. Or set `FAULTLINE_AUTH_MODE=disabled` for local use.
+
 ## Repository layout
 
 ```
