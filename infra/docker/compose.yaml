@@ -16,6 +16,7 @@ services:
       POSTGRES_DB: ${FAULTLINE_DB_NAME:-faultline}
     ports:
       - "${FAULTLINE_DB_PORT:-5432}:5432"
+    networks: [default]
     volumes:
       - faultline-db-data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
@@ -26,20 +27,51 @@ services:
       retries: 20
     restart: unless-stopped
 
-  faultline-api:
-    build:
+  # One-shot: applies Alembic migrations (incl. the Procrastinate schema), then exits.
+  faultline-migrate:
+    build: &api-build
       context: ../..
       dockerfile: apps/api/Dockerfile
-    environment:
+    environment: &faultline-env
       APP_ENV: development
       LOG_LEVEL: ${LOG_LEVEL:-info}
       FAULTLINE_DATABASE_URL: postgresql+psycopg://${FAULTLINE_DB_USER:-faultline}:${FAULTLINE_DB_PASSWORD:-faultline}@faultline-db:5432/${FAULTLINE_DB_NAME:-faultline}
-    ports:
-      - "${FAULTLINE_API_PORT:-8000}:8000"
+      PROMETHEUS_URL: http://prometheus:9090
+      LOKI_URL: http://loki:3100
+      TEMPO_URL: http://tempo:3200
+      GRAFANA_URL: http://grafana:3000
+      GRAFANA_PUBLIC_URL: ${GRAFANA_PUBLIC_URL:-http://localhost:3000}
+      ALERT_WEBHOOK_TOKEN: ${ALERT_WEBHOOK_TOKEN:-local-dev-webhook-token}
+      FAULTLINE_AUTH_MODE: ${FAULTLINE_AUTH_MODE:-github}
+      GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
+      GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
+      SESSION_SECRET: ${SESSION_SECRET:-local-dev-session-secret-change-me}
+      ALLOWED_GITHUB_LOGINS: ${ALLOWED_GITHUB_LOGINS:-}
+      UI_BASE_URL: ${UI_BASE_URL:-http://localhost:5173}
+      API_BASE_URL: ${API_BASE_URL:-http://localhost:8000}
+      AUTO_RESOLVE_AFTER_S: ${AUTO_RESOLVE_AFTER_S:-300}
+    command: ["alembic", "upgrade", "head"]
     depends_on:
       faultline-db:
         condition: service_healthy
+    restart: "no"
+
+  faultline-api:
+    build: *api-build
+    environment: *faultline-env
+    ports:
+      - "${FAULTLINE_API_PORT:-8000}:8000"
+    networks: [default, faultline-net]
+    depends_on:
+      faultline-migrate:
+        condition: service_completed_successfully
     restart: unless-stopped
 
 volumes:
   faultline-db-data:
+
+networks:
+  # Shared with the observability stack: Faultline reads Prometheus/Loki/Tempo/Grafana and
+  # receives Alertmanager webhooks. It shares no stateful infrastructure with the target system.
+  faultline-net:
+    external: true
