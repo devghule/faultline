@@ -157,3 +157,46 @@ async def ungrouped_firing_alerts(session: AsyncSession, older_than: timedelta) 
         )
     )
     return list(rows.scalars())
+
+
+async def resolve_incident(
+    session: AsyncSession, incident_id: uuid.UUID, by: str, now: datetime | None = None
+) -> bool:
+    """Mark an incident resolved (manual or automatic). Returns False if it already was."""
+    now = now or datetime.now(UTC)
+    incident = await session.get(Incident, incident_id, with_for_update=True)
+    if incident is None or incident.status == IncidentStatus.RESOLVED:
+        return False
+    incident.status = IncidentStatus.RESOLVED
+    incident.resolved_at = now
+    incident.resolved_by = by[:100]
+    incident.last_activity_at = now
+    await add_event(
+        session,
+        incident_id,
+        at=now,
+        kind=EventKind.STATUS_CHANGE,
+        title=f"Resolved by {by}" if by != "auto" else "Auto-resolved: all alerts quiet",
+        dedupe_key=f"resolved:{now.isoformat()}",
+        detail={"by": by},
+    )
+    await notify(session, "incident", incident_id=str(incident_id), status=IncidentStatus.RESOLVED)
+    return True
+
+
+async def quiet_incidents(session: AsyncSession, quiet_for: timedelta) -> list[uuid.UUID]:
+    """Open incidents whose alerts have all been resolved for at least `quiet_for`."""
+    rows = await session.execute(
+        text(
+            """
+            SELECT i.id FROM incidents i
+            WHERE i.status <> 'resolved'
+              AND NOT EXISTS (
+                SELECT 1 FROM alerts a WHERE a.incident_id = i.id AND a.status = 'firing'
+              )
+              AND (SELECT max(a.ends_at) FROM alerts a WHERE a.incident_id = i.id) < :cutoff
+            """
+        ),
+        {"cutoff": datetime.now(UTC) - quiet_for},
+    )
+    return [r[0] for r in rows]
