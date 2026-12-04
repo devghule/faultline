@@ -51,6 +51,7 @@ secret() { # file namespace name then KEY=VALUE lines on stdin
   echo "wrote $file"
 }
 
+chaos_token="$(rand)"
 secret faultline faultline faultline-secrets <<EOT
 DB_PASSWORD=$(rand)
 SESSION_SECRET=$(rand)$(rand)
@@ -63,8 +64,9 @@ GRAFANA_ADMIN_PASSWORD=$grafana_password
 GEMINI_API_KEY=$(get GEMINI_API_KEY)
 GROQ_API_KEY=$(get GROQ_API_KEY)
 OPENROUTER_API_KEY=$(get OPENROUTER_API_KEY)
+DEMO_CHAOS_TOKEN=$chaos_token
+DEMO_IP_SALT=$(rand)
 EOT
-chaos_token="$(rand)"
 secret target target target-secrets <<EOT
 DB_PASSWORD=$(rand)
 CHAOS_TOKEN=$chaos_token

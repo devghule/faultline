@@ -23,10 +23,12 @@ function HypothesisCard({
   h,
   incidentId,
   evidenceTitles,
+  readOnly,
 }: {
   h: Hypothesis;
   incidentId: string;
   evidenceTitles: Map<string, string>;
+  readOnly: boolean;
 }) {
   const feedback = useHypothesisFeedback(incidentId);
   const vote = (v: 1 | -1) => {
@@ -71,30 +73,32 @@ function HypothesisCard({
           ))}
         </ul>
       )}
-      <div className="feedback" role="group" aria-label="Was this hypothesis right?">
-        <button
-          type="button"
-          aria-pressed={h.my_vote === 1}
-          className={h.my_vote === 1 ? "vote active" : "vote"}
-          disabled={feedback.isPending}
-          onClick={() => {
-            vote(1);
-          }}
-        >
-          👍 {h.votes_up}
-        </button>
-        <button
-          type="button"
-          aria-pressed={h.my_vote === -1}
-          className={h.my_vote === -1 ? "vote active" : "vote"}
-          disabled={feedback.isPending}
-          onClick={() => {
-            vote(-1);
-          }}
-        >
-          👎 {h.votes_down}
-        </button>
-      </div>
+      {!readOnly && (
+        <div className="feedback" role="group" aria-label="Was this hypothesis right?">
+          <button
+            type="button"
+            aria-pressed={h.my_vote === 1}
+            className={h.my_vote === 1 ? "vote active" : "vote"}
+            disabled={feedback.isPending}
+            onClick={() => {
+              vote(1);
+            }}
+          >
+            👍 {h.votes_up}
+          </button>
+          <button
+            type="button"
+            aria-pressed={h.my_vote === -1}
+            className={h.my_vote === -1 ? "vote active" : "vote"}
+            disabled={feedback.isPending}
+            onClick={() => {
+              vote(-1);
+            }}
+          >
+            👎 {h.votes_down}
+          </button>
+        </div>
+      )}
     </li>
   );
 }
@@ -117,9 +121,11 @@ function RunStatus({ inv }: { inv: Investigation }) {
 export function HypothesesPanel({
   incidentId,
   evidence,
+  readOnly = false,
 }: {
   incidentId: string;
   evidence: Evidence[];
+  readOnly?: boolean;
 }) {
   const investigation = useLatestInvestigation(incidentId);
   const rerun = useRerunInvestigation(incidentId);
@@ -133,16 +139,18 @@ export function HypothesesPanel({
     <section className="panel hypotheses-panel">
       <div className="panel-head">
         <h2>Likely root causes</h2>
-        <button
-          type="button"
-          className="button secondary small"
-          disabled={busy || rerun.isPending}
-          onClick={() => {
-            rerun.mutate();
-          }}
-        >
-          {busy ? "Investigating…" : "Re-run"}
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            className="button secondary small"
+            disabled={busy || rerun.isPending}
+            onClick={() => {
+              rerun.mutate();
+            }}
+          >
+            {busy ? "Investigating…" : "Re-run"}
+          </button>
+        )}
       </div>
       {noProviders && (
         <p className="warning" role="alert">
@@ -172,6 +180,7 @@ export function HypothesesPanel({
                   h={h}
                   incidentId={incidentId}
                   evidenceTitles={evidenceTitles}
+                  readOnly={readOnly}
                 />
               ))}
             </ol>

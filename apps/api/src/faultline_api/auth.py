@@ -25,6 +25,7 @@ class User(BaseModel):
 
 
 LOCAL_USER = User(login="local", name="Local developer")
+GUEST = User(login="guest", name="Guest")
 
 
 def serializer(settings: Settings, salt: str) -> URLSafeTimedSerializer:
@@ -65,7 +66,16 @@ def current_user(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
     user = decode_session(settings, faultline_session) if faultline_session else None
     if user is None or not login_allowed(settings, user.login):
+        if settings.public_read:
+            return GUEST  # public demo: read-only (ADR 0011)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in required")
+    return user
+
+
+def signed_in_user(user: Annotated[User, Depends(current_user)]) -> User:
+    """Writes (resolve, re-run, feedback) always need a real sign-in, even in demo mode."""
+    if user.login == GUEST.login:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in to do this")
     return user
 
 
@@ -76,3 +86,4 @@ def require_csrf_header(x_requested_with: Annotated[str | None, Header()] = None
 
 
 CurrentUser = Annotated[User, Depends(current_user)]
+SignedInUser = Annotated[User, Depends(signed_in_user)]

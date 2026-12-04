@@ -127,7 +127,12 @@ async def github_callback(
 
 @router.get("/me")
 def me(user: CurrentUser, settings: SettingsDep) -> dict[str, object]:
-    return {"user": user.model_dump(), "auth_mode": settings.faultline_auth_mode}
+    return {
+        "user": user.model_dump(),
+        "auth_mode": settings.faultline_auth_mode,
+        "public_read": settings.public_read,
+        "demo_enabled": settings.demo_enabled,
+    }
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)

@@ -45,6 +45,17 @@ class Settings(BaseSettings):
     github_oauth_client_secret: SecretStr = SecretStr("")
     session_secret: SecretStr = SecretStr("change-me-in-dotenv-please")
     allowed_github_logins: str = ""  # comma-separated; empty = any GitHub user
+    # Public demo (ADR 0011). PUBLIC_READ: anonymous visitors read everything as "guest";
+    # writes still need sign-in. DEMO_ENABLED turns on the "break it" fault menu.
+    public_read: bool = False
+    demo_enabled: bool = False
+    demo_chaos_token: SecretStr = SecretStr("")
+    demo_service_url_template: str = "http://{service}:{port}"
+    demo_toxiproxy_url: str = "http://toxiproxy:8474"
+    demo_ip_salt: SecretStr = SecretStr("")
+    demo_fault_s: int = 300
+    demo_cooldown_s: int = 120
+    demo_per_visitor_per_hour: int = 3
     # Machine access for the in-cluster Chaos Lab (ADR 0010): a request with
     # "Authorization: Bearer <token>" acts as the user "chaos-lab". Empty disables it.
     automation_token: SecretStr = SecretStr("")

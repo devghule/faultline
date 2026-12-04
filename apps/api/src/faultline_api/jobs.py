@@ -167,3 +167,22 @@ async def auto_resolve(timestamp: int) -> None:
             if await resolve_incident(session, incident_id, "auto", datetime.now(UTC)):
                 log.info("incident %s auto-resolved", incident_id)
         await defer_evidence(incident_id)
+
+
+@app.periodic(cron="* * * * *", periodic_id="demo_sweep")
+@app.task(name="demo_sweep", queue="ingest", queueing_lock="demo_sweep")
+async def demo_sweep(timestamp: int) -> None:
+    """Stop public demo faults whose time is up (ADR 0011); retries failed undos."""
+    from faultline_api import demo
+
+    if not settings.demo_enabled:
+        return
+    async with get_sessionmaker()() as session:
+        ids = await demo.expired(session, datetime.now(UTC))
+    async with httpx.AsyncClient(timeout=10) as http:
+        for run_id in ids:
+            try:
+                async with get_sessionmaker()() as session, session.begin():
+                    await demo.stop(session, settings, http, run_id)
+            except httpx.HTTPError as exc:
+                log.warning("demo run %s not stopped yet: %s", run_id, exc)

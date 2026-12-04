@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from faultline_api import __version__
 from faultline_api.jobs import app as jobs_app
-from faultline_api.routes import auth, events, incidents, investigations, webhooks
+from faultline_api.routes import auth, costs, demo, events, incidents, investigations, webhooks
 from faultline_api.settings import get_settings
 
 
@@ -51,6 +51,8 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(incidents.router)
     app.include_router(investigations.router)
+    app.include_router(demo.router)
+    app.include_router(costs.router)
     app.include_router(events.router)
     return app
 

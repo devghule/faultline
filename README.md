@@ -1,12 +1,14 @@
 # Faultline
 
-> An AI incident-triage copilot for on-call engineers. When alerts fire, Faultline groups them, gathers the related metrics, logs, traces and deploys, and returns **ranked root-cause hypotheses — each backed by evidence**. A human always makes the call.
+> An AI incident-triage copilot for on-call engineers. When alerts fire, Faultline groups them, gathers the related metrics, logs, traces and deploys, and returns **ranked root-cause hypotheses, each backed by evidence you can click**. It is read-only: a human always makes the call.
 
-![status](https://img.shields.io/badge/status-M0%20foundation-blue)
+[![CI](https://github.com/devghule/faultline/actions/workflows/ci.yml/badge.svg)](https://github.com/devghule/faultline/actions/workflows/ci.yml)
+![cost](https://img.shields.io/badge/running%20cost-%E2%82%B90%2Fmonth-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-green)
-<!-- CI badge: ![CI](https://github.com/devghule/faultline/actions/workflows/ci.yml/badge.svg) -->
 
----
+**Try it:** [live demo](https://faultline.duckdns.org) _(goes live at launch, #100)_. Press **Break it**,
+pick a fault, and watch Faultline open an incident and explain it within about two minutes, without
+being told what you broke. · [Demo video](docs/launch/) _(pending)_ · [Case study](docs/case-study.md)
 
 ## The problem
 
@@ -14,44 +16,47 @@ When a distributed system fails, everything looks broken at once. On-call engine
 
 ## What Faultline does
 
-1. **Groups** an alert flood into one incident.
-2. **Collects** the metrics, logs, traces and deploys from that time window.
+1. **Groups** an alert flood into one incident (10-minute window, one hop in the trace service graph).
+2. **Collects** evidence snapshots: metric windows, error traces, error logs, deploys, each with a stable id.
 3. **Builds a timeline** and a service dependency graph from traces.
-4. **Investigates** with a read-only AI agent under strict query and token budgets.
-5. **Ranks root-cause hypotheses**, and every claim must cite real evidence. Unsupported claims are dropped.
-6. **Hands over** to the engineer. Faultline never restarts, rolls back or changes anything by itself.
+4. **Investigates** with a read-only AI agent (LangGraph: triage → tools → hypothesize → verify) under per-run and daily token budgets, with Gemini → Groq → OpenRouter fallback.
+5. **Ranks root-cause hypotheses.** Every claim must cite evidence ids that exist, or it is dropped. Telemetry never enters the instruction part of a prompt.
+6. **Hands over** to the engineer. Faultline never restarts, rolls back or changes anything.
 
 ## How we know it works
 
-Faultline is evaluated against a **Chaos Lab** that injects known faults into a real multi-service target system, so every incident has ground truth.
+A **Chaos Lab** injects 13 known faults (latency, errors, slow queries, pool exhaustion, timeouts, bad deploys, cache outage, queue backlog, memory leak, packet loss, pod kill, network delay, CPU stress) into a real multi-service system under constant load. Every incident has ground truth, and CI blocks any change that makes the AI worse than a rule-based baseline.
 
 | Metric | Result |
 |---|---|
-| Top-1 root-cause accuracy | _TBD (M4)_ |
-| Top-3 root-cause accuracy | _TBD (M4)_ |
-| Statistical baseline (top-1) | _TBD (M4)_ |
-| Unsupported-claim rate | _TBD (M4)_ |
-| Median time to first hypothesis | _TBD (M4)_ |
+| Rule baseline, top-1 / top-3 | 100% / 100% on 7 goldens |
+| AI investigator, top-3 | _pending: nightly captures + LLM keys (#82, #70)_ |
+| Citations pointing at real evidence | 100% (enforced; invalid ones are dropped) |
+| Alert storm: 500 alerts, half resends | 0 failed, p95 176 ms, 250 stored exactly once (local, 2 workers) |
+| Running cost | **₹0 / month** ([live](https://faultline.duckdns.org/costs)) |
 
-See [`docs/evals/`](docs/evals/) for the methodology.
+Methodology: [`docs/evals/`](docs/evals/) · Load tests: [`load/`](load/)
 
 ## Architecture
 
 ```
-target-system (Go, NestJS, Python + RabbitMQ, Postgres, Redis)
-        │  OpenTelemetry
-        ▼
-observability (Prometheus, Loki, Tempo, Grafana) ──alert webhook──▶ Faultline API
-                                                                     │
-                                          Procrastinate jobs (Postgres)
-                                                                     ▼
-                                     Investigator (own LLM layer + LangGraph)
-                                                                     ▼
-                                                 Incident UI (React + Vite)
-Chaos Lab ──injects faults──▶ target-system
+k6 load ─▶ target system: order ─▶ payment ─▶ gateway-mock     (NestJS)
+                          │      └▶ inventory ─▶ Postgres, Redis
+                          └─ RabbitMQ ─▶ notification-worker  (Python)
+                 │ OTLP
+                 ▼
+   OTel Collector ─▶ Prometheus · Loki · Tempo · Grafana
+                 │ Alertmanager webhook
+                 ▼
+   Faultline API (FastAPI) ─▶ Procrastinate jobs (Postgres) ─▶ Investigator (own LLM layer + LangGraph)
+                 │ Postgres NOTIFY → SSE
+                 ▼
+   Incident UI (React)          Chaos Lab / "Break it" ─▶ fault hooks, Toxiproxy, Chaos Mesh
 ```
 
-Details: [`docs/architecture.md`](docs/architecture.md) · Decisions: [`docs/adr/`](docs/adr/)
+Runs on one Oracle Cloud Always Free A1 node: k3s, Helm, Argo CD (app-of-apps), Argo Rollouts canaries,
+SOPS secrets, Traefik + cert-manager. Details: [`docs/architecture.md`](docs/architecture.md) ·
+Decisions: [`docs/adr/`](docs/adr/)
 
 ## Tech stack
 
@@ -62,10 +67,10 @@ Details: [`docs/architecture.md`](docs/architecture.md) · Decisions: [`docs/adr
 | Database | PostgreSQL + pgvector |
 | AI | Own provider layer (budgets, fallback, guardrails, tracing) + LangGraph orchestration |
 | LLM providers | Gemini, Groq, OpenRouter (free tiers) |
-| Target system | Go ×2, NestJS ×1, Python ×1, RabbitMQ, Postgres, Redis |
+| Target system | NestJS ×3 + gateway mock, Python worker, RabbitMQ, Postgres, Redis |
 | Observability | OpenTelemetry, Prometheus, Loki, Tempo, Grafana |
 | Frontend | React, Vite, TanStack Query |
-| Chaos | Own fault endpoints + Toxiproxy → Chaos Mesh |
+| Chaos | Own fault endpoints, Toxiproxy, Chaos Mesh |
 | Infra | Docker Compose, k3s, Helm, Terraform (Oracle Cloud Always Free), Argo CD |
 | Tooling | uv, pnpm + Turborepo, Taskfile, pytest, Vitest, Testcontainers, k6 |
 

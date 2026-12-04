@@ -245,3 +245,18 @@ class LlmCacheEntry(Base):
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     response: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = _ts()
+
+
+class DemoRun(Base):
+    """A public "break it" fault (ADR 0011). Ground truth: never read by the investigator."""
+
+    __tablename__ = "demo_runs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    fault: Mapped[str] = mapped_column(String(40))
+    # Salted SHA-256 of the client IP; the IP itself is never stored.
+    visitor: Mapped[str] = mapped_column(String(64), index=True)
+    handle: Mapped[str | None] = mapped_column(String(100))
+    started_at: Mapped[datetime] = _ts()
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

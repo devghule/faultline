@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from faultline_api.auth import CurrentUser, current_user, require_csrf_header
+from faultline_api.auth import SignedInUser, current_user, require_csrf_header
 from faultline_api.db import get_session
 from faultline_api.incidents import resolve_incident
 from faultline_api.jobs import _graph
@@ -182,7 +182,7 @@ async def get_graph(incident_id: uuid.UUID, session: SessionDep) -> ServiceGraph
     dependencies=[Depends(require_csrf_header)],
 )
 async def resolve(
-    incident_id: uuid.UUID, session: SessionDep, user: CurrentUser
+    incident_id: uuid.UUID, session: SessionDep, user: SignedInUser
 ) -> IncidentSummary:
     async with session.begin():
         await _get(session, incident_id)
