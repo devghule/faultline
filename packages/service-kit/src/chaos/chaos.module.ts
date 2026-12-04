@@ -10,6 +10,7 @@ import {
   type ExecutionContext,
   Get,
   HttpCode,
+  HttpException,
   Inject,
   Injectable,
   Module,
@@ -24,9 +25,9 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { APP_INTERCEPTOR } from "@nestjs/core";
-import type { Request, Response } from "express";
+import type { Request } from "express";
 import type pg from "pg";
-import { EMPTY, type Observable } from "rxjs";
+import { type Observable, throwError } from "rxjs";
 
 import { logger } from "../logger.js";
 import { LockContention, PoolHog } from "./db-faults.js";
@@ -155,17 +156,24 @@ export class ChaosInterceptor implements NestInterceptor {
 
     for (const f of this.registry.active("error_rate")) {
       if (!matchesPath(f.params.path_prefix, req.path) || Math.random() >= f.params.ratio) continue;
-      const res = ctx.switchToHttp().getResponse<Response>();
       const status = f.params.status;
       logger.error(
         { err: { type: "Error", message: "request failed" } },
         "unhandled error while processing request",
       );
-      res.status(status).json({
-        statusCode: status,
-        message: status === 500 ? "Internal server error" : "Service unavailable",
-      });
-      return EMPTY;
+      // Throw instead of writing the response here: the exception filter then sends
+      // exactly one response (writing it and returning EMPTY made Nest raise
+      // EmptyError and try to respond a second time).
+      return throwError(
+        () =>
+          new HttpException(
+            {
+              statusCode: status,
+              message: status === 500 ? "Internal server error" : "Service unavailable",
+            },
+            status,
+          ),
+      );
     }
     return next.handle();
   }
