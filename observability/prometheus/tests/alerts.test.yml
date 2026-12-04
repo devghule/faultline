@@ -110,3 +110,53 @@ tests:
           - exp_labels: { severity: warning, queue: notifications.order-placed.dlq }
             exp_annotations:
               summary: "2 messages in dead-letter queue notifications.order-placed.dlq"
+
+  # inventory cache errors on every operation -> CacheUnavailable
+  - interval: 30s
+    input_series:
+      - series: 'cache_operations_total{job="target/inventory-service",operation="read",result="error"}'
+        values: "0+120x10"
+      - series: 'cache_operations_total{job="target/inventory-service",operation="read",result="hit"}'
+        values: "0+0x10"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: CacheUnavailable
+        exp_alerts:
+          - exp_labels: { severity: warning, job: target/inventory-service }
+            exp_annotations:
+              summary: "target/inventory-service: 100% of cache operations fail"
+
+  # healthy cache (2% errors) -> no alert
+  - interval: 30s
+    input_series:
+      - series: 'cache_operations_total{job="target/inventory-service",operation="read",result="error"}'
+        values: "0+2x10"
+      - series: 'cache_operations_total{job="target/inventory-service",operation="read",result="hit"}'
+        values: "0+98x10"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: CacheUnavailable
+        exp_alerts: []
+
+  # RSS grows 4 MiB/s (120 MiB per 30 s step) -> MemoryGrowing
+  - interval: 30s
+    input_series:
+      - series: 'process_memory_rss_bytes{job="target/payment-service"}'
+        values: "100000000+125829120x20"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: MemoryGrowing
+        exp_alerts:
+          - exp_labels: { severity: warning, job: target/payment-service }
+            exp_annotations:
+              summary: "target/payment-service: resident memory is growing or above 512 MiB"
+
+  # flat 150 MB -> no alert
+  - interval: 30s
+    input_series:
+      - series: 'process_memory_rss_bytes{job="target/order-service"}'
+        values: "150000000x20"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: MemoryGrowing
+        exp_alerts: []

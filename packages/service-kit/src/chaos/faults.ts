@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 
 import { z } from "zod";
 
-/** Core 5 fault types (ADR 0006). M4 adds more. */
+/** Core 5 fault types (ADR 0006) plus the in-process M4 faults (ADR 0009). */
 export const FAULT_TYPES = [
   "latency",
   "error_rate",
   "slow_query",
   "pool_exhaustion",
   "upstream_timeout",
+  "memory_leak",
 ] as const;
 export type FaultType = (typeof FAULT_TYPES)[number];
 
@@ -34,6 +35,12 @@ export const faultParamsSchema = {
   upstream_timeout: z.object({
     ms: z.number().int().min(1_000).max(120_000).default(30_000),
     path_prefix: pathPrefix,
+  }),
+  memory_leak: z.object({
+    /** Memory retained per second, like a cache that never evicts. */
+    mb_per_s: z.number().int().min(1).max(50).default(4),
+    /** Stop growing here so the container is not OOM-killed during a run. */
+    max_mb: z.number().int().min(16).max(1_024).default(400),
   }),
 } satisfies Record<FaultType, z.ZodType>;
 

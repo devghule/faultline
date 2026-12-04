@@ -76,9 +76,12 @@ services:
       <<: *otel-env
       PORT: 8081
       SERVICE_VERSION: ${ORDER_SERVICE_VERSION:-1.0.0}
+      # Bad-deploy fault: set only when deploying a defective release (never in telemetry).
+      RELEASE_DEFECT_RATE: ${ORDER_SERVICE_DEFECT_RATE:-0}
       DATABASE_URL: postgresql://target:${TARGET_DB_PASSWORD:-target}@target-db:5432/orders
       INVENTORY_URL: http://inventory-service:8083
-      PAYMENT_URL: http://payment-service:8082
+      # Through Toxiproxy (network faults, ADR 0009); payment-api is payment-service.
+      PAYMENT_URL: http://payment-api:8082
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
     ports:
       - "8081:8081"
@@ -90,6 +93,8 @@ services:
       inventory-service:
         condition: service_healthy
       payment-service:
+        condition: service_healthy
+      toxiproxy:
         condition: service_healthy
 
   notification-worker:
@@ -120,14 +125,17 @@ services:
       <<: *otel-env
       PORT: 8083
       SERVICE_VERSION: ${INVENTORY_SERVICE_VERSION:-1.0.0}
+      # Bad-deploy fault: set only when deploying a defective release (never in telemetry).
+      RELEASE_DEFECT_RATE: ${INVENTORY_SERVICE_DEFECT_RATE:-0}
       DATABASE_URL: postgresql://target:${TARGET_DB_PASSWORD:-target}@target-db:5432/inventory
-      REDIS_URL: redis://target-redis:6379
+      # Through Toxiproxy (cache outage fault, ADR 0009); inventory-cache is target-redis.
+      REDIS_URL: redis://inventory-cache:6379
     ports:
       - "8083:8083"
     depends_on:
       target-db:
         condition: service_healthy
-      target-redis:
+      toxiproxy:
         condition: service_healthy
 
   payment-service:
@@ -140,6 +148,8 @@ services:
       <<: *otel-env
       PORT: 8082
       SERVICE_VERSION: ${PAYMENT_SERVICE_VERSION:-1.0.0}
+      # Bad-deploy fault: set only when deploying a defective release (never in telemetry).
+      RELEASE_DEFECT_RATE: ${PAYMENT_SERVICE_DEFECT_RATE:-0}
       DATABASE_URL: postgresql://target:${TARGET_DB_PASSWORD:-target}@target-db:5432/payments
       GATEWAY_URL: http://payment-gateway-mock:8085
     ports:
@@ -148,6 +158,26 @@ services:
       target-db:
         condition: service_healthy
       payment-gateway-mock:
+        condition: service_healthy
+
+  # Network fault injection (ADR 0009). Not instrumented: faults here are ground truth.
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    command: ["-host=0.0.0.0", "-config=/config/toxiproxy.json"]
+    volumes:
+      - ./toxiproxy.json:/config/toxiproxy.json:ro
+    ports:
+      - "127.0.0.1:8474:8474" # API, used only by the Chaos Lab
+    networks:
+      default:
+        aliases: [inventory-cache, payment-api]
+    healthcheck:
+      test: ["CMD", "/toxiproxy-cli", "list"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      target-redis:
         condition: service_healthy
 
   # Stand-in for a third-party payment API. It sends NO telemetry: a vendor is a black box,

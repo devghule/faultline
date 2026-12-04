@@ -33,3 +33,5 @@ export {
   type ChaosOptions,
 } from "./chaos/chaos.module.js";
 export { type ActiveFault, FAULT_TYPES, FaultRegistry, type FaultType } from "./chaos/faults.js";
+export { ReleaseDefectInterceptor, releaseDefectRate } from "./http/release-defect.js";
+export { MemoryHog } from "./chaos/resource-faults.js";

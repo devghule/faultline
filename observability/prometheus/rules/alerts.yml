@@ -113,6 +113,20 @@ groups:
         annotations:
           summary: "{{ $labels.job }}: {{ $value | humanize }} notification sends per second fail"
 
+  - name: cache
+    rules:
+      # Most item-cache operations error: reads fall back to Postgres (slower, more DB load).
+      - alert: CacheUnavailable
+        expr: |
+          (
+            sum by (job) (rate(cache_operations_total{job=~"target/.+",result="error"}[2m]))
+            / sum by (job) (rate(cache_operations_total{job=~"target/.+"}[2m]))
+          ) > 0.5
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }}: {{ $value | humanizePercentage }} of cache operations fail"
+
   - name: runtime
     rules:
       - alert: EventLoopLag
@@ -121,6 +135,16 @@ groups:
         labels: { severity: warning }
         annotations:
           summary: "{{ $labels.job }}: event loop p99 delay is {{ $value | humanizeDuration }}"
+      # Resident memory keeps rising (> 1 MiB/s over 5 min) or is very high: a leak or
+      # unbounded cache. deriv() on a gauge, so a single spike does not fire.
+      - alert: MemoryGrowing
+        expr: |
+          max by (job) (deriv(process_memory_rss_bytes{job=~"target/.+"}[5m])) > 1048576
+          or max by (job) (process_memory_rss_bytes{job=~"target/.+"}) > 536870912
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }}: resident memory is growing or above 512 MiB"
       - alert: ScrapeTargetDown
         expr: up{job=~"rabbitmq|otel-collector"} == 0
         for: 1m

@@ -2,6 +2,7 @@ import type { INestApplication } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 
 import { AllExceptionsFilter } from "./http/exception-filter.js";
+import { ReleaseDefectInterceptor, releaseDefectRate } from "./http/release-defect.js";
 import { requestLogger } from "./http/request-logger.js";
 import { logger, PinoNestLogger } from "./logger.js";
 
@@ -14,6 +15,8 @@ export interface BootstrapOptions {
 export function configureApp(app: INestApplication): INestApplication {
   app.use(requestLogger());
   app.useGlobalFilters(new AllExceptionsFilter());
+  const defectRate = releaseDefectRate();
+  if (defectRate > 0) app.useGlobalInterceptors(new ReleaseDefectInterceptor(defectRate));
   app.enableShutdownHooks();
   return app;
 }
