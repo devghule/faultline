@@ -60,8 +60,20 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy
       - run: uv run pytest -q
-      - name: Investigator evals (offline replay of recorded cassettes)
-        run: uv run faultline-eval run --mode replay
+      - name: Fetch the Chaos Lab benchmark (captured goldens and cassettes)
+        run: |
+          mkdir -p /tmp/bench
+          if git fetch -q --depth 1 origin benchmark-data; then
+            git --work-tree=/tmp/bench checkout FETCH_HEAD -- . && git reset -q
+          else
+            echo "no benchmark-data branch yet"
+          fi
+          echo "captured goldens: $(find /tmp/bench/goldens -name '*.json' 2>/dev/null | wc -l)"
+      - name: Eval gate (AI vs rule baseline, regression, citations; offline replay)
+        run: |
+          uv run faultline-eval run --mode replay \
+            --goldens evals/goldens /tmp/bench/goldens --cassettes /tmp/bench/cassettes \
+            --previous docs/evals/benchmark-results.json --results-out eval-results.json
 
   node:
     name: Node (web, service-kit, target services)

@@ -1,6 +1,6 @@
-# Records investigator eval cassettes against the live free-tier providers (ADR 0008).
-# Run manually after changing prompts, models or goldens; commit the uploaded cassettes
-# so CI can replay them offline.
+# Records investigator eval cassettes against the live free-tier providers (ADR 0008/0009)
+# for every golden (synthetic and captured) and pushes them to the benchmark-data branch,
+# where CI replays them offline. Run after changing prompts, models or goldens.
 name: eval-record
 
 on:
@@ -12,12 +12,12 @@ on:
         default: ""
 
 permissions:
-  contents: read
+  contents: write # pushes cassettes to the benchmark-data branch
 
 jobs:
   record:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 120
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -28,18 +28,36 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --all-packages --frozen
+      - name: Fetch benchmark-data
+        run: |
+          if git fetch -q origin benchmark-data; then
+            git worktree add -q /tmp/bench FETCH_HEAD
+          else
+            mkdir -p /tmp/bench
+            echo "no benchmark-data yet"
+          fi
+          mkdir -p /tmp/bench/cassettes
       - name: Record
         env:
           ONLY: ${{ inputs.only }}
         run: |
-          rm -f evals/cassettes/*.json
           args=()
           [ -n "$ONLY" ] && read -ra names <<<"$ONLY" && args=(--only "${names[@]}")
-          uv run faultline-eval run --mode record --report eval-report.md "${args[@]}"
+          uv run faultline-eval run --mode record --goldens evals/goldens /tmp/bench/goldens \
+            --cassettes /tmp/bench/cassettes --report eval-report.md --results-out eval-results.json "${args[@]}"
+      - name: Push cassettes to benchmark-data
+        if: always()
+        run: |
+          cd /tmp/bench
+          git config user.name "faultline-eval"
+          git config user.email "eval@users.noreply.github.com"
+          git add cassettes && git diff --cached --quiet && { echo "no new cassettes"; exit 0; }
+          git commit -qm "eval: record cassettes (${{ github.run_id }})"
+          git push -q origin HEAD:benchmark-data
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: eval-cassettes
+          name: eval-record
           path: |
-            evals/cassettes/*.json
             eval-report.md
+            eval-results.json
