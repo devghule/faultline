@@ -15,6 +15,7 @@ build → improve AI → improve cloud → deploy. Milestones M0–M6 in ROADMAP
 - Target system (ADR 0006): order-service, payment-service + payment-gateway-mock, inventory-service (all NestJS sharing @faultline/service-kit; pg without ORM; inventory has Postgres + Redis cache), notification-worker (Python, RabbitMQ). Sync HTTP for payment/inventory, async RabbitMQ for notifications. Always-on k6 load
 - Fault hooks: shared /chaos/faults API (CHAOS_ENABLED + X-Chaos-Token). /chaos routes are NEVER instrumented and no telemetry may name an active fault (ground-truth isolation)
 - Observability: all signals via OTLP → one OTel Collector → Prometheus, Loki, Tempo, Grafana; Prometheus rules + Alertmanager; deploys = Grafana annotations tagged `deploy`; every signal carries service.version
+- Faultline core (ADR 0007): Alertmanager webhook (bearer token) → dedupe on (fingerprint, startsAt) → Procrastinate jobs; grouping = 10 min window + 1 hop in Tempo service graph; evidence snapshots (metrics, traces, logs, deploys) with stable ids; Postgres NOTIFY → SSE; GitHub OAuth session cookie
 - Frontend: React + Vite + TanStack Query (pnpm + Turborepo)
 - Chaos: own fault endpoints + Toxiproxy → Chaos Mesh (M5)
 - Infra: docker compose locally; k3s + Helm + Terraform on Oracle Cloud Always Free; Argo CD in M5
