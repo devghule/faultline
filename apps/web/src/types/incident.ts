@@ -38,7 +38,12 @@ export interface IncidentDetail extends IncidentSummary {
 }
 
 export type EventKind =
-  "alert_firing" | "alert_resolved" | "deploy" | "metric_change" | "status_change";
+  | "alert_firing"
+  | "alert_resolved"
+  | "deploy"
+  | "metric_change"
+  | "status_change"
+  | "investigation";
 
 export interface TimelineEvent {
   id: string;

@@ -5,7 +5,7 @@ import { incidentKeys } from "@/hooks/useIncidents";
 
 export type LiveState = "connecting" | "live" | "offline";
 
-const KINDS = ["incident", "evidence"] as const;
+const KINDS = ["incident", "evidence", "investigation"] as const;
 
 /**
  * Subscribes to /api/events (SSE). Events only carry IDs, so each one just

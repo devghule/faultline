@@ -1,0 +1,45 @@
+# Records investigator eval cassettes against the live free-tier providers (ADR 0008).
+# Run manually after changing prompts, models or goldens; commit the uploaded cassettes
+# so CI can replay them offline.
+name: eval-record
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Space-separated golden names (empty = all)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --frozen
+      - name: Record
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          rm -f evals/cassettes/*.json
+          args=()
+          [ -n "$ONLY" ] && read -ra names <<<"$ONLY" && args=(--only "${names[@]}")
+          uv run faultline-eval run --mode record --report eval-report.md "${args[@]}"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: eval-cassettes
+          path: |
+            evals/cassettes/*.json
+            eval-report.md

@@ -88,12 +88,9 @@ class Investigator:
                 errors.append(f"tools: {exc}")
                 break
             try:
-                item = await self.tools.run(q)
-            except Exception as exc:
+                found.extend(await self.tools.run(q))
+            except Exception as exc:  # one failing tool must not stop the run
                 errors.append(f"tool {q.tool}/{q.service}: {type(exc).__name__}")
-                continue
-            if item is not None:
-                found.append(item)
         known = {e.id for e in ctx.evidence}
         merged = ctx.model_copy(
             update={"evidence": [*ctx.evidence, *(e for e in found if e.id not in known)]}

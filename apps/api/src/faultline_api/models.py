@@ -1,12 +1,25 @@
 """Faultline data model (ADR 0007)."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Any
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    CheckConstraint,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -71,6 +84,12 @@ class Incident(Base):
     __table_args__ = (
         Index("incidents_opened_id_idx", "opened_at", "id"),
         Index("incidents_services_gin", "services", postgresql_using="gin"),
+        Index(
+            "incidents_embedding_hnsw",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
     )
 
 
@@ -139,3 +158,90 @@ class Evidence(Base):
     dedupe_key: Mapped[str] = mapped_column(String(300))
 
     __table_args__ = (UniqueConstraint("incident_id", "dedupe_key", name="evidence_dedupe_uq"),)
+
+
+class InvestigationStatus(StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    DEGRADED = "degraded"
+    FAILED = "failed"
+
+
+class Investigation(Base):
+    """One run of the AI investigator over an incident (ADR 0008)."""
+
+    __tablename__ = "investigations"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    incident_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("incidents.id", ondelete="CASCADE"), index=True
+    )
+    status: Mapped[str] = mapped_column(String(20), default=InvestigationStatus.QUEUED)
+    trigger: Mapped[str] = mapped_column(String(20))  # opened | grew | manual
+    requested_by: Mapped[str | None] = mapped_column(String(100))
+    summary: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    usage: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    # Per-call provider/model/tokens/latency; no prompt or output text.
+    calls: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _ts()
+
+    hypotheses: Mapped[list["HypothesisRow"]] = relationship(
+        back_populates="investigation", order_by="HypothesisRow.rank"
+    )
+
+
+class HypothesisRow(Base):
+    __tablename__ = "hypotheses"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    investigation_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("investigations.id", ondelete="CASCADE"), index=True
+    )
+    rank: Mapped[int] = mapped_column(SmallInteger)
+    title: Mapped[str] = mapped_column(String(200))
+    service: Mapped[str | None] = mapped_column(String(100))
+    category: Mapped[str] = mapped_column(String(40))
+    confidence: Mapped[float] = mapped_column(Float)
+    evidence_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)))
+    reasoning: Mapped[str] = mapped_column(Text)
+    next_checks: Mapped[list[str]] = mapped_column(JSONB, default=list)
+
+    investigation: Mapped[Investigation] = relationship(back_populates="hypotheses")
+
+    __table_args__ = (UniqueConstraint("investigation_id", "rank", name="hypotheses_rank_uq"),)
+
+
+class HypothesisFeedback(Base):
+    __tablename__ = "hypothesis_feedback"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    hypothesis_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("hypotheses.id", ondelete="CASCADE"), index=True
+    )
+    user_login: Mapped[str] = mapped_column(String(100))
+    vote: Mapped[int] = mapped_column(SmallInteger)
+    created_at: Mapped[datetime] = _ts()
+
+    __table_args__ = (
+        UniqueConstraint("hypothesis_id", "user_login", name="hypothesis_feedback_user_uq"),
+        CheckConstraint("vote IN (-1, 1)", name="hypothesis_feedback_vote_ck"),
+    )
+
+
+class LlmDailyUsage(Base):
+    __tablename__ = "llm_daily_usage"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    tokens: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class LlmCacheEntry(Base):
+    __tablename__ = "llm_cache"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    response: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = _ts()

@@ -7,7 +7,7 @@ from faultline_investigator.models import EvidenceItem, ToolQuery
 
 
 class ToolRunner(Protocol):
-    async def run(self, query: ToolQuery) -> EvidenceItem | None: ...
+    async def run(self, query: ToolQuery) -> list[EvidenceItem]: ...
 
 
 def validate_queries(
