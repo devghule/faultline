@@ -3,14 +3,26 @@
 Run a worker:  procrastinate --app=faultline_api.jobs.app worker
 """
 
+import contextlib
 import logging
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
+import httpx
 from procrastinate import App, PsycopgConnector
+from procrastinate.exceptions import AlreadyEnqueued
+from sqlalchemy import select
 
 from faultline_api.db import get_sessionmaker
-from faultline_api.incidents import group_alert, record_resolution, ungrouped_firing_alerts
+from faultline_api.evidence import EvidenceCollector, store, window_for
+from faultline_api.incidents import (
+    group_alert,
+    quiet_incidents,
+    record_resolution,
+    resolve_incident,
+    ungrouped_firing_alerts,
+)
+from faultline_api.models import Incident
 from faultline_api.service_graph import ServiceGraphClient
 from faultline_api.settings import get_settings
 
@@ -48,5 +60,57 @@ async def sweep_ungrouped(timestamp: int) -> None:
         await group_alert_task.defer_async(alert_id=str(alert_id))
 
 
+async def defer_evidence(incident_id: uuid.UUID) -> None:
+    """Queue one collection per incident; a pending one already covers this request."""
+    with contextlib.suppress(AlreadyEnqueued):
+        await collect_evidence_task.configure(queueing_lock=f"evidence:{incident_id}").defer_async(
+            incident_id=str(incident_id)
+        )
+
+
 async def on_incident_changed(incident_id: uuid.UUID) -> None:
-    """Hook for follow-up work when an incident opens or gains a service (evidence: #46)."""
+    """An incident opened or gained a service: (re)collect its evidence."""
+    await defer_evidence(incident_id)
+
+
+@app.task(name="collect_evidence", queue="evidence", retry=2)
+async def collect_evidence_task(incident_id: str) -> None:
+    async with get_sessionmaker()() as session:
+        incident = await session.get(Incident, uuid.UUID(incident_id))
+        if incident is None:
+            return
+        services = list(incident.services)
+        start, end = window_for(incident, timedelta(seconds=settings.evidence_lookback_s))
+    async with httpx.AsyncClient(timeout=10) as client:
+        collected = await EvidenceCollector(settings, client).collect(services, start, end)
+    async with get_sessionmaker()() as session, session.begin():
+        incident = await session.get_one(Incident, uuid.UUID(incident_id))
+        count = await store(session, incident, collected, start, end)
+    log.info(
+        "incident %s: %d evidence items, failed sources %s", incident_id, count, collected.failures
+    )
+
+
+@app.periodic(cron="* * * * *", periodic_id="refresh_evidence")
+@app.task(name="refresh_evidence", queue="evidence", queueing_lock="refresh_evidence")
+async def refresh_evidence(timestamp: int) -> None:
+    """Keep evidence of open incidents current while they evolve."""
+    async with get_sessionmaker()() as session:
+        ids = (
+            await session.execute(select(Incident.id).where(Incident.status != "resolved"))
+        ).scalars()
+        for incident_id in list(ids):
+            await defer_evidence(incident_id)
+
+
+@app.periodic(cron="* * * * *", periodic_id="auto_resolve")
+@app.task(name="auto_resolve", queue="ingest", queueing_lock="auto_resolve")
+async def auto_resolve(timestamp: int) -> None:
+    quiet = timedelta(seconds=settings.auto_resolve_after_s)
+    async with get_sessionmaker()() as session:
+        ids = await quiet_incidents(session, quiet)
+    for incident_id in ids:
+        async with get_sessionmaker()() as session, session.begin():
+            if await resolve_incident(session, incident_id, "auto", datetime.now(UTC)):
+                log.info("incident %s auto-resolved", incident_id)
+        await defer_evidence(incident_id)

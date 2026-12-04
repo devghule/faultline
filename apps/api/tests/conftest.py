@@ -12,6 +12,7 @@ from pathlib import Path
 
 import psycopg
 import pytest
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 API_DIR = Path(__file__).resolve().parents[1]
@@ -50,6 +51,8 @@ def database_url() -> Iterator[str]:
 @pytest.fixture
 async def session(database_url: str) -> AsyncIterator[AsyncSession]:
     engine = create_async_engine(database_url)
+    async with engine.begin() as conn:  # every DB test starts from empty tables
+        await conn.execute(text("TRUNCATE incidents, alerts, incident_events, evidence CASCADE"))
     async with async_sessionmaker(engine, expire_on_commit=False)() as s:
         yield s
     await engine.dispose()
