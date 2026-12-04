@@ -34,15 +34,81 @@ def test_grouping_rules() -> None:
 
     single = next(s for s in plan(40, seed=3) if s.kind == "single")
     fault = single.injections[0].fault
-    obs = IncidentObservation("i1", "t", ["x"], 30.0, fault)
+    obs = IncidentObservation("i1", "t", ["x"], 30.0, fault, [fault])
     rec = RunRecord(single.id, single.kind, "", [], None, incidents=[obs])
     assert grouping_correct(single, rec)
-    rec.incidents = [obs, IncidentObservation("i2", "t", ["x"], 40.0, fault)]  # split
+    rec.incidents = [obs, IncidentObservation("i2", "t", ["x"], 40.0, fault, [fault])]  # split
     assert not grouping_correct(single, rec)
-    rec.incidents = [obs, IncidentObservation("i3", "t", ["y"], 40.0, None)]  # unexplained
+    rec.incidents = [obs, IncidentObservation("i3", "t", ["y"], 40.0, None, [])]  # unexplained
     assert not grouping_correct(single, rec)
     noise = next(s for s in plan(200, seed=3) if s.kind == "noise")
     assert grouping_correct(noise, RunRecord(noise.id, "noise", "", [], None))
+
+
+def test_concurrent_faults_may_share_an_incident() -> None:
+    from faultline_chaoslab.lab import IncidentObservation, merge_injections
+
+    conc = next(s for s in plan(200, seed=3) if s.kind == "concurrent")
+    both = [i.fault for i in conc.injections]
+    merged = IncidentObservation(
+        "i1", "t", ["payment-service", "inventory-service"], 30.0, both[0], both
+    )
+    assert grouping_correct(conc, RunRecord(conc.id, conc.kind, "", [], None, incidents=[merged]))
+    truth = merge_injections(list(conc.injections))
+    assert truth is not None
+    assert set(truth.expected_services) == {"payment-service", "inventory-service"}
+    assert set(truth.expected_categories) == {"application_errors", "database_slow_queries"}
+
+
+def test_a_symptom_on_the_caller_matches_the_fault() -> None:
+    from faultline_chaoslab.lab import _matches
+
+    latency = FAULTS["latency"].sample(__import__("random").Random(1), 240)
+    assert _matches(latency, ["order-service"])  # order-service alerts first on a slow callee
+    assert not _matches(latency, ["notification-worker"])
+
+
+@respx.mock
+async def test_network_loss_flaps_resets_for_every_connection() -> None:
+    import asyncio
+
+    add = respx.post("http://toxi/proxies/payment-api/toxics").mock(
+        return_value=httpx.Response(200, json={})
+    )
+    remove = respx.delete("http://toxi/proxies/payment-api/toxics/chaoslab-reset").mock(
+        return_value=httpx.Response(204)
+    )
+    inj = FAULTS["network_loss"].sample(__import__("random").Random(1), 240)
+    async with httpx.AsyncClient() as http:
+        lab = Lab(LabConfig(toxiproxy_url="http://toxi"), http)
+        task = asyncio.create_task(lab._flap("payment-api", 0.5, period_s=0.04))
+        await asyncio.sleep(0.15)
+        task.cancel()
+        await lab.stop(inj, None)
+    assert add.call_count >= 2
+    assert json.loads(add.calls[0].request.content)["toxicity"] == 1.0
+    assert remove.call_count >= 2
+
+
+@respx.mock
+async def test_quiet_needs_a_stable_period(monkeypatch: pytest.MonkeyPatch) -> None:
+    samples = [["HighErrorRate"], [], ["SLOFastBurn"], [], [], [], [], [], []]
+    used = {"n": 0}
+
+    async def alerts(self: Lab) -> list[str]:
+        used["n"] += 1
+        return samples[min(used["n"], len(samples)) - 1]
+
+    async def incidents(self: Lab) -> list[dict[str, Any]]:
+        return []
+
+    monkeypatch.setattr(Lab, "firing_alerts", alerts)
+    monkeypatch.setattr(Lab, "open_incidents", incidents)
+    monkeypatch.setattr("faultline_chaoslab.lab.time.monotonic", _fast_clock())
+    async with httpx.AsyncClient() as http:
+        lab = Lab(LabConfig(poll_s=0), http)
+        assert await lab._quiet_within(10_000, stable_s=60)
+    assert used["n"] >= 5  # a single quiet sample after an alert was not enough
 
 
 @respx.mock

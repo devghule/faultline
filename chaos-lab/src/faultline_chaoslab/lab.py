@@ -42,6 +42,8 @@ class IncidentObservation:
     services: list[str]
     opened_after_s: float
     matched_fault: str | None
+    # All injected faults this incident covers (two concurrent faults may share one).
+    matched_faults: list[str] = field(default_factory=list)
     golden: str | None = None
     investigation_status: str | None = None
     top_hypothesis: dict[str, Any] | None = None
@@ -65,8 +67,23 @@ class RunRecord:
     duration_s: float = 0.0
 
 
+# Services that see a fault's symptoms first: the callers of the faulted component.
+CALLERS: dict[str, set[str]] = {
+    "payment-service": {"order-service"},
+    "inventory-service": {"order-service"},
+    "payment-gateway-mock": {"payment-service", "order-service"},
+    "inventory-cache": {"inventory-service", "order-service"},
+    "payment-api": {"order-service", "payment-service"},
+    "order-service": set(),
+    "notification-worker": set(),
+}
+
+
 def _matches(inj: Injection, services: list[str]) -> bool:
-    return bool(set(services) & (set(inj.expected_services) | {inj.target}))
+    """An incident belongs to a fault if it involves the fault's component, the expected
+    root-cause services, or a caller that shows the symptom first."""
+    owners = set(inj.expected_services) | {inj.target} | CALLERS.get(inj.target, set())
+    return bool(set(services) & owners)
 
 
 def _hit(inj: Injection, hyp: dict[str, Any]) -> bool:
@@ -81,6 +98,7 @@ class Lab:
         self.cfg = cfg
         self.http = http
         self._deploy_seq = int(time.time()) % 1000
+        self._flappers: dict[str, asyncio.Task[None]] = {}
 
     # ----- injection -----------------------------------------------------------------
 
@@ -106,17 +124,10 @@ class Lab:
                 resp.raise_for_status()
                 return None
             case "toxiproxy_reset":
-                resp = await self.http.post(
-                    f"{c.toxiproxy_url}/proxies/{inj.target}/toxics",
-                    json={
-                        "name": "chaoslab-reset",
-                        "type": "reset_peer",
-                        "stream": "downstream",
-                        "toxicity": inj.params["toxicity"],
-                        "attributes": {"timeout": 0},
-                    },
-                )
-                resp.raise_for_status()
+                # Flapping link: every connection is reset during short "down" windows.
+                # A per-connection toxicity barely registers with kept-alive pools.
+                task = asyncio.create_task(self._flap(inj.target, inj.params["toxicity"]))
+                self._flappers[inj.target] = task
                 return None
             case "deploy":
                 await self.deploy(inj.target, inj.params["version"], inj.params["defect_rate"])
@@ -136,12 +147,35 @@ class Lab:
                     f"{c.toxiproxy_url}/proxies/{inj.target}", json={"enabled": True}
                 )
             case "toxiproxy_reset":
+                task = self._flappers.pop(inj.target, None)
+                if task:
+                    task.cancel()
                 await self.http.delete(
                     f"{c.toxiproxy_url}/proxies/{inj.target}/toxics/chaoslab-reset"
                 )
             case "deploy":
                 # Roll forward to a fixed release, as a team would after a bad deploy.
                 await self.deploy(inj.target, self._next_version(), 0.0)
+
+    async def _flap(self, proxy: str, down_share: float, period_s: float = 10.0) -> None:
+        """Reset all connections for down_share of every period (e.g. 4 s of 10)."""
+        url = f"{self.cfg.toxiproxy_url}/proxies/{proxy}/toxics"
+        toxic = {
+            "name": "chaoslab-reset",
+            "type": "reset_peer",
+            "stream": "downstream",
+            "toxicity": 1.0,
+            "attributes": {"timeout": 0},
+        }
+        down = period_s * min(max(down_share, 0.05), 0.95)
+        while True:
+            try:
+                await self.http.post(url, json=toxic)
+                await asyncio.sleep(down)
+                await self.http.delete(f"{url}/chaoslab-reset")
+            except httpx.HTTPError as exc:
+                log.warning("flap %s: %s", proxy, exc)
+            await asyncio.sleep(period_s - down)
 
     def _next_version(self) -> str:
         self._deploy_seq += 1
@@ -166,7 +200,8 @@ class Lab:
     async def firing_alerts(self) -> list[str]:
         resp = await self.http.get(
             f"{self.cfg.prometheus_url}/api/v1/query",
-            params={"query": 'ALERTS{alertstate="firing",alertname!="OrderTrafficStopped"}'},
+            # Pending alerts count too: they are about to fire.
+            params={"query": 'ALERTS{alertname!="OrderTrafficStopped"}'},
         )
         resp.raise_for_status()
         return sorted({r["metric"]["alertname"] for r in resp.json()["data"]["result"]})
@@ -184,14 +219,21 @@ class Lab:
         resp.raise_for_status()
         return [i for i in resp.json()["items"] if datetime.fromisoformat(i["opened_at"]) >= t0]
 
-    async def _quiet_within(self, seconds: float) -> bool:
+    async def _quiet_within(self, seconds: float, stable_s: float = 60.0) -> bool:
+        """True once there are no firing or pending alerts and no open incidents for
+        `stable_s` in a row (a single quiet sample can sit between two alert evaluations)."""
         deadline = time.monotonic() + seconds
+        quiet_since: float | None = None
         while time.monotonic() < deadline:
             alerts, incidents = await self.firing_alerts(), await self.open_incidents()
             if not alerts and not incidents:
-                return True
-            log.info("waiting for quiet: alerts=%s open incidents=%d", alerts, len(incidents))
-            await asyncio.sleep(self.cfg.poll_s * 3)
+                quiet_since = quiet_since or time.monotonic()
+                if time.monotonic() - quiet_since >= stable_s:
+                    return True
+            else:
+                quiet_since = None
+                log.info("waiting for quiet: alerts=%s open incidents=%d", alerts, len(incidents))
+            await asyncio.sleep(self.cfg.poll_s)
         return False
 
     async def wait_quiet(self) -> None:
@@ -206,6 +248,9 @@ class Lab:
 
     async def clear_all(self) -> None:
         """Best-effort reset of every fault the lab can inject."""
+        for task in self._flappers.values():
+            task.cancel()
+        self._flappers.clear()
         headers = {"x-chaos-token": self.cfg.chaos_token}
         for port in PORTS.values():
             try:
@@ -299,20 +344,27 @@ class Lab:
         seen: dict[str, IncidentObservation] = {}
         while time.monotonic() < deadline:
             for inc in await self.incidents_since(t0):
+                # Re-match on every poll: an incident gains services as it grows.
+                covered = [i.fault for i in scenario.injections if _matches(i, inc["services"])]
                 if inc["id"] in seen:
+                    obs = seen[inc["id"]]
+                    obs.services, obs.matched_faults = inc["services"], covered
+                    obs.matched_fault = covered[0] if covered else None
                     continue
-                matched = next(
-                    (i.fault for i in scenario.injections if _matches(i, inc["services"])), None
-                )
                 opened = (datetime.fromisoformat(inc["opened_at"]) - t0).total_seconds()
                 seen[inc["id"]] = IncidentObservation(
-                    inc["id"], inc["title"], inc["services"], round(opened, 1), matched
+                    inc["id"],
+                    inc["title"],
+                    inc["services"],
+                    round(opened, 1),
+                    covered[0] if covered else None,
+                    covered,
                 )
                 log.info(
-                    "%s: incident %s after %.0fs (%s)", scenario.id, inc["title"], opened, matched
+                    "%s: incident %s after %.0fs (%s)", scenario.id, inc["title"], opened, covered
                 )
             # Once every injection has its incident, stop early (noise runs wait it out).
-            matched_faults = {o.matched_fault for o in seen.values() if o.matched_fault}
+            matched_faults = {f for o in seen.values() for f in o.matched_faults}
             all_matched = matched_faults >= {i.fault for i in scenario.injections}
             # Leave at least 2 minutes for wrong splits to show up.
             if scenario.injections and all_matched and time.monotonic() > start + 120:
@@ -323,7 +375,8 @@ class Lab:
     async def _capture(self, scenario: Scenario, rec: RunRecord, out: Path) -> None:
         t0 = datetime.fromisoformat(rec.started_at)
         for k, obs in enumerate(rec.incidents):
-            inj = next((i for i in scenario.injections if i.fault == obs.matched_fault), None)
+            covered = [i for i in scenario.injections if i.fault in obs.matched_faults]
+            inj = merge_injections(covered)
             inv = await self.wait_investigation(obs.incident_id)
             if inv:
                 obs.investigation_status = inv["status"]
@@ -369,13 +422,34 @@ class Lab:
             obs.golden = name
 
 
+def merge_injections(covered: list[Injection]) -> Injection | None:
+    """Ground truth for an incident covering one or more faults: any of them is right."""
+    if not covered:
+        return None
+    if len(covered) == 1:
+        return covered[0]
+    first = covered[0]
+    return Injection(
+        fault="+".join(i.fault for i in covered),
+        mechanism=first.mechanism,
+        target=first.target,
+        params=first.params,
+        duration_s=first.duration_s,
+        expected_services=sorted({s for i in covered for s in i.expected_services}),
+        expected_categories=sorted({c for i in covered for c in i.expected_categories}),
+    )
+
+
 def grouping_correct(scenario: Scenario, rec: RunRecord) -> bool:
-    """One fault → exactly one incident for it; noise → none; nothing unexplained."""
+    """Each fault lands in exactly one incident (two concurrent faults may share one:
+    every service here is linked through order-service); noise opens none; nothing
+    unexplained opens."""
     if scenario.kind == "noise":
         return not rec.incidents
-    if any(o.matched_fault is None for o in rec.incidents):
+    if any(not o.matched_faults for o in rec.incidents):
         return False
     per_fault: dict[str, int] = {}
     for o in rec.incidents:
-        per_fault[o.matched_fault or ""] = per_fault.get(o.matched_fault or "", 0) + 1
+        for f in o.matched_faults:
+            per_fault[f] = per_fault.get(f, 0) + 1
     return all(per_fault.get(i.fault, 0) == 1 for i in scenario.injections)
