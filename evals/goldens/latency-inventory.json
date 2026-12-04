@@ -1,0 +1,105 @@
+{
+ "name": "latency-inventory",
+ "fault": "latency",
+ "source": "synthetic",
+ "description": "inventory-service /reservations became ~800 ms slower; order-service latency follows.",
+ "expected": {
+  "services": [
+   "inventory-service"
+  ],
+  "categories": [
+   "latency_regression"
+  ]
+ },
+ "context": {
+  "id": "d5af6d5b-56bd-54b9-96f9-dc3baeb8ebae",
+  "title": "HighLatencyP95 on inventory-service",
+  "services": [
+   "inventory-service",
+   "order-service"
+  ],
+  "related_services": [
+   "payment-service"
+  ],
+  "alerts": [
+   {
+    "name": "HighLatencyP95",
+    "service": "inventory-service",
+    "status": "firing",
+    "summary": "target/inventory-service: p95 latency 0.86s",
+    "starts_at": "2026-12-04T10:00:00+00:00"
+   },
+   {
+    "name": "HighLatencyP95",
+    "service": "order-service",
+    "status": "firing",
+    "summary": "target/order-service: p95 latency 0.93s",
+    "starts_at": "2026-12-04T10:00:00+00:00"
+   }
+  ],
+  "evidence": [
+   {
+    "id": "a3e14bcf-204d-580e-9896-00918bdae8e9",
+    "kind": "metric_window",
+    "service": "inventory-service",
+    "title": "inventory-service: p95 request latency",
+    "summary": "summary={\"unit\": \"seconds\", \"min\": 0.03, \"max\": 0.86, \"last\": 0.86, \"changed\": true, \"baseline_mean\": 0.03, \"recent_mean\": 0.86} samples=[0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.86, 0.86, 0.86, 0.86]"
+   },
+   {
+    "id": "8fa61253-6013-5d3c-972c-80de193b1cf3",
+    "kind": "metric_window",
+    "service": "order-service",
+    "title": "order-service: p95 request latency",
+    "summary": "summary={\"unit\": \"seconds\", \"min\": 0.09, \"max\": 0.93, \"last\": 0.93, \"changed\": true, \"baseline_mean\": 0.09, \"recent_mean\": 0.93} samples=[0.09, 0.09, 0.09, 0.09, 0.09, 0.09, 0.09, 0.09, 0.93, 0.93, 0.93, 0.93]"
+   },
+   {
+    "id": "9e15028b-795c-5d05-a6e5-27088bee0b2c",
+    "kind": "metric_window",
+    "service": "inventory-service",
+    "title": "inventory-service: p95 database operation latency",
+    "summary": "summary={\"unit\": \"seconds\", \"min\": 0.003, \"max\": 0.003, \"last\": 0.003, \"changed\": false} samples=[0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003, 0.003]"
+   },
+   {
+    "id": "d9bc0bf6-11c8-593f-a1d7-a5a6c9ed602f",
+    "kind": "metric_window",
+    "service": "inventory-service",
+    "title": "inventory-service: 5xx error ratio",
+    "summary": "summary={\"unit\": \"ratio\", \"min\": 0.0, \"max\": 0.0, \"last\": 0.0, \"changed\": false} samples=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]"
+   },
+   {
+    "id": "15583819-9667-5b0e-86dd-c4056c7f3049",
+    "kind": "trace_sample",
+    "service": "inventory-service",
+    "title": "inventory-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 902}"
+   },
+   {
+    "id": "2a95b0f4-e6aa-5965-b876-7d1fad4509d4",
+    "kind": "trace_sample",
+    "service": "inventory-service",
+    "title": "inventory-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 887}"
+   }
+  ],
+  "timeline": [],
+  "similar": []
+ },
+ "tool_results": [
+  {
+   "query": {
+    "tool": "dependency_calls",
+    "service": "order-service",
+    "metric": null
+   },
+   "evidence": [
+    {
+     "id": "c752c369-1874-5042-854f-ad9be5e9fb5e",
+     "kind": "metric_window",
+     "service": "order-service",
+     "title": "order-service: calls to its dependencies",
+     "summary": "[{\"server\": \"inventory-service\", \"rps\": 9.9, \"fail_ratio\": 0.0, \"p95_s\": 0.85}, {\"server\": \"payment-service\", \"rps\": 9.9, \"fail_ratio\": 0.0, \"p95_s\": 0.04}]"
+    }
+   ]
+  }
+ ]
+}

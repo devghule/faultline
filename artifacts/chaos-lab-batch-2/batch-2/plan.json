@@ -1,0 +1,874 @@
+[
+ {
+  "id": "s12-000",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "error_rate",
+    "mechanism": "chaos_api",
+    "target": "order-service",
+    "params": {
+     "ratio": 0.41,
+     "status": 503
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "order-service"
+    ],
+    "expected_categories": [
+     "application_errors"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-001",
+  "kind": "decoy_deploy",
+  "injections": [
+   {
+    "fault": "latency",
+    "mechanism": "chaos_api",
+    "target": "payment-service",
+    "params": {
+     "ms": 1350,
+     "jitter_ms": 100
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "payment-service"
+    ],
+    "expected_categories": [
+     "latency_regression"
+    ]
+   }
+  ],
+  "decoy_deploy": "inventory-service"
+ },
+ {
+  "id": "s12-002",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "latency",
+    "mechanism": "chaos_api",
+    "target": "payment-service",
+    "params": {
+     "ms": 1550,
+     "jitter_ms": 50
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "payment-service"
+    ],
+    "expected_categories": [
+     "latency_regression"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-003",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "memory_leak",
+    "mechanism": "chaos_api",
+    "target": "order-service",
+    "params": {
+     "mb_per_s": 7,
+     "max_mb": 450
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "order-service"
+    ],
+    "expected_categories": [
+     "resource_exhaustion"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-004",
+  "kind": "decoy_deploy",
+  "injections": [
+   {
+    "fault": "error_rate",
+    "mechanism": "chaos_api",
+    "target": "inventory-service",
+    "params": {
+     "ratio": 0.26,
+     "status": 500
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "inventory-service"
+    ],
+    "expected_categories": [
+     "application_errors"
+    ]
+   }
+  ],
+  "decoy_deploy": "payment-service"
+ },
+ {
+  "id": "s12-005",
+  "kind": "concurrent",
+  "injections": [
+   {
+    "fault": "error_rate",
+    "mechanism": "chaos_api",
+    "target": "payment-service",
+    "params": {
+     "ratio": 0.23,
+     "status": 503
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "payment-service"
+    ],
+    "expected_categories": [
+     "application_errors"
+    ]
+   },
+   {
+    "fault": "slow_query",
+    "mechanism": "chaos_api",
+    "target": "inventory-service",
+    "params": {
+     "table": "items",
+     "hold_ms": 2000
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "inventory-service"
+    ],
+    "expected_categories": [
+     "database_slow_queries"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-006",
+  "kind": "noise",
+  "injections": [],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-007",
+  "kind": "concurrent",
+  "injections": [
+   {
+    "fault": "error_rate",
+    "mechanism": "chaos_api",
+    "target": "payment-service",
+    "params": {
+     "ratio": 0.4,
+     "status": 500
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "payment-service"
+    ],
+    "expected_categories": [
+     "application_errors"
+    ]
+   },
+   {
+    "fault": "slow_query",
+    "mechanism": "chaos_api",
+    "target": "inventory-service",
+    "params": {
+     "table": "items",
+     "hold_ms": 2000
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "inventory-service"
+    ],
+    "expected_categories": [
+     "database_slow_queries"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-008",
+  "kind": "decoy_deploy",
+  "injections": [
+   {
+    "fault": "error_rate",
+    "mechanism": "chaos_api",
+    "target": "payment-service",
+    "params": {
+     "ratio": 0.42,
+     "status": 500
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "payment-service"
+    ],
+    "expected_categories": [
+     "application_errors"
+    ]
+   }
+  ],
+  "decoy_deploy": "inventory-service"
+ },
+ {
+  "id": "s12-009",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "network_loss",
+    "mechanism": "toxiproxy_reset",
+    "target": "payment-api",
+    "params": {
+     "toxicity": 0.44
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "order-service",
+     "payment-service"
+    ],
+    "expected_categories": [
+     "network"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-010",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "pool_exhaustion",
+    "mechanism": "chaos_api",
+    "target": "payment-service",
+    "params": {
+     "connections": 16
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "payment-service"
+    ],
+    "expected_categories": [
+     "connection_pool_exhaustion"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-011",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "queue_backlog",
+    "mechanism": "worker_chaos_api",
+    "target": "notification-worker",
+    "params": {
+     "ms": 22000
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "notification-worker"
+    ],
+    "expected_categories": [
+     "queue_backlog"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-012",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "slow_query",
+    "mechanism": "chaos_api",
+    "target": "inventory-service",
+    "params": {
+     "table": "items",
+     "hold_ms": 1100
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "inventory-service"
+    ],
+    "expected_categories": [
+     "database_slow_queries"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-013",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "upstream_timeout",
+    "mechanism": "chaos_api",
+    "target": "payment-gateway-mock",
+    "params": {
+     "ms": 20000
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "payment-service",
+     "payment-gateway-mock"
+    ],
+    "expected_categories": [
+     "upstream_dependency"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-014",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "bad_deploy",
+    "mechanism": "deploy",
+    "target": "order-service",
+    "params": {
+     "defect_rate": 0.35,
+     "version": "1.5.1"
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "order-service"
+    ],
+    "expected_categories": [
+     "bad_deploy",
+     "application_errors"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-015",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "cache_outage",
+    "mechanism": "toxiproxy_disable",
+    "target": "inventory-cache",
+    "params": {},
+    "duration_s": 240,
+    "expected_services": [
+     "inventory-service"
+    ],
+    "expected_categories": [
+     "cache_failure"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-016",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "error_rate",
+    "mechanism": "chaos_api",
+    "target": "order-service",
+    "params": {
+     "ratio": 0.43,
+     "status": 500
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "order-service"
+    ],
+    "expected_categories": [
+     "application_errors"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-017",
+  "kind": "noise",
+  "injections": [],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-018",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "latency",
+    "mechanism": "chaos_api",
+    "target": "payment-service",
+    "params": {
+     "ms": 650,
+     "jitter_ms": 200
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "payment-service"
+    ],
+    "expected_categories": [
+     "latency_regression"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-019",
+  "kind": "noise",
+  "injections": [],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-020",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "memory_leak",
+    "mechanism": "chaos_api",
+    "target": "payment-service",
+    "params": {
+     "mb_per_s": 6,
+     "max_mb": 450
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "payment-service"
+    ],
+    "expected_categories": [
+     "resource_exhaustion"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-021",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "network_loss",
+    "mechanism": "toxiproxy_reset",
+    "target": "payment-api",
+    "params": {
+     "toxicity": 0.51
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "order-service",
+     "payment-service"
+    ],
+    "expected_categories": [
+     "network"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-022",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "pool_exhaustion",
+    "mechanism": "chaos_api",
+    "target": "payment-service",
+    "params": {
+     "connections": 14
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "payment-service"
+    ],
+    "expected_categories": [
+     "connection_pool_exhaustion"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-023",
+  "kind": "noise",
+  "injections": [],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-024",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "queue_backlog",
+    "mechanism": "worker_chaos_api",
+    "target": "notification-worker",
+    "params": {
+     "ms": 24000
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "notification-worker"
+    ],
+    "expected_categories": [
+     "queue_backlog"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-025",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "slow_query",
+    "mechanism": "chaos_api",
+    "target": "inventory-service",
+    "params": {
+     "table": "items",
+     "hold_ms": 2300
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "inventory-service"
+    ],
+    "expected_categories": [
+     "database_slow_queries"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-026",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "upstream_timeout",
+    "mechanism": "chaos_api",
+    "target": "payment-gateway-mock",
+    "params": {
+     "ms": 20000
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "payment-service",
+     "payment-gateway-mock"
+    ],
+    "expected_categories": [
+     "upstream_dependency"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-027",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "bad_deploy",
+    "mechanism": "deploy",
+    "target": "order-service",
+    "params": {
+     "defect_rate": 0.58,
+     "version": "1.8.3"
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "order-service"
+    ],
+    "expected_categories": [
+     "bad_deploy",
+     "application_errors"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-028",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "cache_outage",
+    "mechanism": "toxiproxy_disable",
+    "target": "inventory-cache",
+    "params": {},
+    "duration_s": 240,
+    "expected_services": [
+     "inventory-service"
+    ],
+    "expected_categories": [
+     "cache_failure"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-029",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "error_rate",
+    "mechanism": "chaos_api",
+    "target": "order-service",
+    "params": {
+     "ratio": 0.35,
+     "status": 500
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "order-service"
+    ],
+    "expected_categories": [
+     "application_errors"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-030",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "latency",
+    "mechanism": "chaos_api",
+    "target": "inventory-service",
+    "params": {
+     "ms": 1550,
+     "jitter_ms": 0
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "inventory-service"
+    ],
+    "expected_categories": [
+     "latency_regression"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-031",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "memory_leak",
+    "mechanism": "chaos_api",
+    "target": "inventory-service",
+    "params": {
+     "mb_per_s": 4,
+     "max_mb": 450
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "inventory-service"
+    ],
+    "expected_categories": [
+     "resource_exhaustion"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-032",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "network_loss",
+    "mechanism": "toxiproxy_reset",
+    "target": "payment-api",
+    "params": {
+     "toxicity": 0.43
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "order-service",
+     "payment-service"
+    ],
+    "expected_categories": [
+     "network"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-033",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "pool_exhaustion",
+    "mechanism": "chaos_api",
+    "target": "payment-service",
+    "params": {
+     "connections": 15
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "payment-service"
+    ],
+    "expected_categories": [
+     "connection_pool_exhaustion"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-034",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "queue_backlog",
+    "mechanism": "worker_chaos_api",
+    "target": "notification-worker",
+    "params": {
+     "ms": 15000
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "notification-worker"
+    ],
+    "expected_categories": [
+     "queue_backlog"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-035",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "slow_query",
+    "mechanism": "chaos_api",
+    "target": "payment-service",
+    "params": {
+     "table": "payments",
+     "hold_ms": 1200
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "payment-service"
+    ],
+    "expected_categories": [
+     "database_slow_queries"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-036",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "upstream_timeout",
+    "mechanism": "chaos_api",
+    "target": "payment-gateway-mock",
+    "params": {
+     "ms": 20000
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "payment-service",
+     "payment-gateway-mock"
+    ],
+    "expected_categories": [
+     "upstream_dependency"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-037",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "bad_deploy",
+    "mechanism": "deploy",
+    "target": "inventory-service",
+    "params": {
+     "defect_rate": 0.47,
+     "version": "1.8.2"
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "inventory-service"
+    ],
+    "expected_categories": [
+     "bad_deploy",
+     "application_errors"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-038",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "cache_outage",
+    "mechanism": "toxiproxy_disable",
+    "target": "inventory-cache",
+    "params": {},
+    "duration_s": 240,
+    "expected_services": [
+     "inventory-service"
+    ],
+    "expected_categories": [
+     "cache_failure"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ },
+ {
+  "id": "s12-039",
+  "kind": "single",
+  "injections": [
+   {
+    "fault": "error_rate",
+    "mechanism": "chaos_api",
+    "target": "order-service",
+    "params": {
+     "ratio": 0.46,
+     "status": 503
+    },
+    "duration_s": 240,
+    "expected_services": [
+     "order-service"
+    ],
+    "expected_categories": [
+     "application_errors"
+    ]
+   }
+  ],
+  "decoy_deploy": null
+ }
+]

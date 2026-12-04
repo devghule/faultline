@@ -1,0 +1,19 @@
+# Alert routing: every alert goes to Faultline's webhook (ADR 0007), resolved ones included.
+route:
+  receiver: faultline
+  group_by: [alertname, job, slo, queue]
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 1h
+
+receivers:
+  - name: faultline
+    webhook_configs:
+      - url: http://faultline-api:8000/webhooks/alertmanager
+        send_resolved: true
+        max_alerts: 0
+        http_config:
+          authorization:
+            type: Bearer
+            # Mounted from the ALERT_WEBHOOK_TOKEN variable; never written into this file.
+            credentials_file: /etc/alertmanager/secrets/faultline-webhook-token

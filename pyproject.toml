@@ -1,0 +1,81 @@
+[project]
+name = "faultline"
+version = "0.0.0"
+description = "Faultline workspace root (not a package)."
+requires-python = ">=3.12,<3.13"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["apps/api", "apps/investigator", "chaos-lab", "target-system/notification-worker"]
+
+[tool.uv.sources]
+faultline-api = { workspace = true }
+faultline-chaoslab = { workspace = true }
+faultline-investigator = { workspace = true }
+notification-worker = { workspace = true }
+
+[dependency-groups]
+dev = [
+  "faultline-api",
+  "faultline-investigator",
+  "faultline-chaoslab",
+  "notification-worker",
+  "pytest-asyncio>=0.24",
+  "testcontainers[rabbitmq]>=4.8",
+  "ruff>=0.8",
+  "mypy>=1.13",
+  "pytest>=8.3",
+  "pytest-cov>=6.0",
+  "httpx>=0.27",
+  "respx>=0.21",
+]
+
+# ---------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["apps/api/src", "apps/investigator/src", "target-system/notification-worker/src"]
+
+[tool.ruff.lint]
+select = [
+  "E", "W",   # pycodestyle
+  "F",        # pyflakes
+  "I",        # isort
+  "B",        # bugbear
+  "UP",       # pyupgrade
+  "N",        # naming
+  "S",        # bandit (security)
+  "ASYNC",    # async pitfalls
+  "RUF",
+  "PT",       # pytest style
+  "SIM",
+  "TID",      # tidy imports
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S105", "S106", "S603", "S607"]   # asserts and test-only tokens are fine in tests
+"scripts/dashboards/*.py" = ["E501"]       # PromQL expressions read best on one line
+"chaos-lab/src/**" = ["S311"]                # random picks fault scenarios, not secrets
+"scripts/evals/*.py" = ["E501"]            # golden fixtures read best on one line
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+# ---------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+mypy_path = ["apps/api/src", "apps/investigator/src", "chaos-lab/src", "target-system/notification-worker/src"]
+files = ["apps", "chaos-lab", "target-system/notification-worker"]
+explicit_package_bases = true
+plugins = ["pydantic.mypy"]
+
+# ---------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+testpaths = ["apps", "chaos-lab", "target-system/notification-worker"]
+addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

@@ -1,0 +1,183 @@
+# https://taskfile.dev: one entry point for every language in the repo.
+version: "3"
+
+dotenv: [".env"]
+
+vars:
+  COMPOSE: docker compose -f infra/docker/compose.yaml
+  OBS: docker compose -f infra/docker/compose.observability.yaml
+  TARGET: docker compose -f infra/docker/compose.target.yaml
+
+tasks:
+  default:
+    cmds: [task --list]
+
+  setup:
+    desc: Install toolchains' dependencies and git hooks
+    cmds:
+      - cmd: uv sync --all-packages
+        ignore_error: true
+      - cmd: pnpm install
+        ignore_error: true
+      - pnpm exec lefthook install
+
+  up:
+    desc: Build and start Faultline (migrations, API), waiting until healthy
+    deps: [net]
+    cmds: ["{{.COMPOSE}} up -d --build --wait"]
+
+  migrate:
+    desc: Apply Faultline database migrations
+    cmds: ["{{.COMPOSE}} run --rm faultline-migrate"]
+
+  down:
+    desc: Stop the local stack (data is kept)
+    cmds: ["{{.COMPOSE}} down"]
+
+  reset:
+    desc: Stop the local stack and delete its data volumes
+    prompt: This deletes the local Faultline database. Continue?
+    cmds: ["{{.COMPOSE}} down -v"]
+
+  net:
+    desc: Create the shared docker network (idempotent)
+    internal: true
+    cmds:
+      - docker network inspect faultline-net >/dev/null 2>&1 || docker network create faultline-net
+
+  obs:up:
+    desc: Start the observability stack (Grafana http://localhost:3000, admin/admin)
+    deps: [net]
+    cmds: ["{{.OBS}} up -d --wait"]
+
+  obs:down:
+    desc: Stop the observability stack (data is kept)
+    cmds: ["{{.OBS}} down"]
+
+  obs:logs:
+    desc: Tail observability stack logs
+    cmds: ["{{.OBS}} logs -f --tail=100"]
+
+  obs:smoke:
+    desc: Send test telemetry and check it reaches Tempo, Prometheus and Loki
+    cmds: [bash scripts/ci/obs-smoke.sh]
+
+  target:up:
+    desc: Build and start the target system (needs obs:up for telemetry)
+    deps: [net]
+    cmds: ["{{.TARGET}} up -d --build --wait"]
+
+  target:down:
+    desc: Stop the target system (data is kept)
+    cmds: ["{{.TARGET}} down"]
+
+  target:logs:
+    desc: Tail target system logs
+    cmds: ["{{.TARGET}} logs -f --tail=100"]
+
+  target:smoke:
+    desc: End-to-end check of the target system and its telemetry
+    cmds: [bash scripts/ci/target-smoke.sh]
+
+  target:deploy:
+    desc: Deploy a new version of a target service and record a deploy annotation (task target:deploy SERVICE=payment-service VERSION=1.1.0)
+    cmds: ["bash scripts/deploy-target.sh {{.SERVICE}} {{.VERSION}}"]
+    requires:
+      vars: [SERVICE, VERSION]
+
+  load:scale:
+    desc: Change the always-on load (task load:scale SCALE=2 doubles it)
+    cmds: ["LOAD_SCALE={{.SCALE}} {{.TARGET}} up -d --no-deps load"]
+    requires:
+      vars: [SCALE]
+
+  load:pause:
+    desc: Stop the load generator (the services keep running)
+    cmds: ["{{.TARGET}} stop load"]
+
+  chaos:on:
+    desc: 'Switch a fault on, e.g. task chaos:on SERVICE=payment-service TYPE=error_rate PARAMS=''{"ratio":0.5}'''
+    cmds:
+      [
+        'bash scripts/chaos.sh on {{.SERVICE}} {{.TYPE}} ''{{.PARAMS | default "{}"}}'' {{.DURATION | default 300}}',
+      ]
+    requires:
+      vars: [SERVICE, TYPE]
+
+  chaos:off:
+    desc: Switch a fault off (task chaos:off SERVICE=... ID=...)
+    cmds: ["bash scripts/chaos.sh off {{.SERVICE}} {{.ID}}"]
+    requires:
+      vars: [SERVICE, ID]
+
+  chaos:list:
+    desc: List active faults on every service
+    cmds: [bash scripts/chaos.sh list]
+
+  all:up:
+    desc: Start observability, target system and Faultline
+    cmds:
+      - task: obs:up
+      - task: target:up
+      - task: up
+
+  all:down:
+    desc: Stop everything
+    cmds:
+      - task: down
+      - task: target:down
+      - task: obs:down
+
+  ps:
+    desc: Show local stack status
+    cmds: ["{{.COMPOSE}} ps"]
+
+  db:shell:
+    desc: Open psql in the Faultline database
+    cmds: ["{{.COMPOSE}} exec faultline-db psql -U faultline -d faultline"]
+
+  logs:
+    desc: Tail local stack logs
+    cmds: ["{{.COMPOSE}} logs -f --tail=100"]
+
+  api:dev:
+    desc: Run the Faultline API with auto-reload on http://localhost:8000
+    cmds: [uv run uvicorn faultline_api.main:app --reload]
+
+  web:dev:
+    desc: Run the UI on http://localhost:5173 (proxies /api to the API on :8000)
+    cmds: [pnpm --filter @faultline/web dev]
+
+  web:check:
+    desc: Run the same Node checks as CI
+    cmds:
+      - pnpm format:check
+      - pnpm turbo run lint typecheck test build
+
+  py:check:
+    desc: Run the same Python checks as CI
+    cmds:
+      - uv run ruff check .
+      - uv run ruff format --check .
+      - uv run mypy
+      - uv run pytest -q
+
+  lint:
+    desc: Lint everything
+    cmds:
+      - cmd: uv run ruff check .
+        ignore_error: true
+      - cmd: pnpm turbo run lint
+        ignore_error: true
+
+  test:
+    desc: Run all tests
+    cmds:
+      - cmd: uv run pytest -q
+        ignore_error: true
+      - cmd: pnpm turbo run test
+        ignore_error: true
+
+  github:setup:
+    desc: One-time GitHub repo configuration (labels, milestones, environments, ruleset)
+    cmds: [bash scripts/setup-github.sh]

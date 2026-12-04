@@ -1,0 +1,54 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      python-dev-tools:
+        dependency-type: development
+      python-runtime:
+        dependency-type: production
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      web-dev-tools:
+        dependency-type: development
+      web-runtime:
+        dependency-type: production
+    ignore:
+      # typescript-eslint supports TypeScript < 6.1; unpin when it adds 7.x support.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      # Runtime is Node 22: @types/node must match it, or code could use APIs Node 22 lacks.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker
+    directory: /apps/api
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore(deps)"
+
+  # - package-ecosystem: gomod   (enable in M1 with the Go services)
+  #   directories: ["/target-system/order-service", "/target-system/payment-service"]
+  #   schedule: { interval: weekly }
+  #   commit-message: { prefix: "chore(deps)" }

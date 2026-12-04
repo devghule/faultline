@@ -1,0 +1,89 @@
+"""Typed, validated configuration loaded from environment variables."""
+
+from functools import lru_cache
+from typing import TYPE_CHECKING, Literal
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+if TYPE_CHECKING:
+    from faultline_investigator.llm.config import LLMSettings
+
+
+class Settings(BaseSettings):
+    # Strip whitespace (incl. a Windows \r) so a CRLF .env cannot corrupt IDs and secrets.
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", str_strip_whitespace=True)
+
+    app_env: Literal["development", "production"] = "development"
+    log_level: Literal["debug", "info", "warning", "error"] = "info"
+
+    # Faultline's own database (ADR 0002): never the target system's.
+    faultline_database_url: str = (
+        "postgresql+psycopg://faultline:faultline@localhost:5432/faultline"
+    )
+
+    # Observability backends Faultline reads (read-only).
+    prometheus_url: str = "http://localhost:9090"
+    loki_url: str = "http://localhost:3100"
+    tempo_url: str = "http://localhost:3200"
+    grafana_url: str = "http://localhost:3000"
+    grafana_public_url: str = "http://localhost:3000"
+    grafana_admin_user: str = "admin"
+    grafana_admin_password: SecretStr = SecretStr("admin")
+
+    # Alertmanager webhook (ADR 0007): bearer token.
+    alert_webhook_token: SecretStr = SecretStr("local-dev-webhook-token")
+
+    # Grouping and lifecycle.
+    grouping_window_s: int = Field(default=600, ge=30)
+    auto_resolve_after_s: int = Field(default=300, ge=0)
+    evidence_lookback_s: int = Field(default=900, ge=60)
+
+    # Auth (ADR 0007).
+    faultline_auth_mode: Literal["github", "disabled"] = "github"
+    github_oauth_client_id: str = ""
+    github_oauth_client_secret: SecretStr = SecretStr("")
+    session_secret: SecretStr = SecretStr("change-me-in-dotenv-please")
+    allowed_github_logins: str = ""  # comma-separated; empty = any GitHub user
+    # AI investigator (ADR 0008). Providers without a key are skipped.
+    llm_provider_order: str = "gemini,groq,openrouter"
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = "gemini-2.5-flash"
+    groq_api_key: SecretStr = SecretStr("")
+    groq_model: str = "llama-3.3-70b-versatile"
+    openrouter_api_key: SecretStr = SecretStr("")
+    openrouter_model: str = "meta-llama/llama-3.3-70b-instruct:free"
+    llm_mode: Literal["live", "record", "replay"] = "live"
+    llm_cassette_path: str | None = None
+    llm_max_calls_per_run: int = 8
+    llm_max_tokens_per_run: int = 60_000
+    llm_max_tool_calls_per_run: int = 6
+    llm_max_daily_tokens: int = 500_000
+    investigate_automatically: bool = True
+    ui_base_url: str = "http://localhost:5173"
+    api_base_url: str = "http://localhost:8000"
+
+    def llm_settings(self) -> "LLMSettings":
+        from faultline_investigator.llm.config import LLMSettings
+
+        return LLMSettings(
+            provider_order=self.llm_provider_order,
+            gemini_api_key=self.gemini_api_key,
+            gemini_model=self.gemini_model,
+            groq_api_key=self.groq_api_key,
+            groq_model=self.groq_model,
+            openrouter_api_key=self.openrouter_api_key,
+            openrouter_model=self.openrouter_model,
+            mode=self.llm_mode,
+            cassette_path=self.llm_cassette_path,
+        )
+
+    @property
+    def sync_database_url(self) -> str:
+        """libpq URL for psycopg/Procrastinate (no SQLAlchemy driver suffix)."""
+        return self.faultline_database_url.replace("postgresql+psycopg://", "postgresql://")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,169 @@
+"""Background jobs (Procrastinate on Faultline's own Postgres, ADR 0002).
+
+Run a worker:  procrastinate --app=faultline_api.jobs.app worker
+"""
+
+import contextlib
+import logging
+import uuid
+from datetime import UTC, datetime, timedelta
+
+import httpx
+from procrastinate import App, PsycopgConnector
+from procrastinate.exceptions import AlreadyEnqueued
+from sqlalchemy import select, text
+
+from faultline_api.db import get_sessionmaker
+from faultline_api.evidence import EvidenceCollector, store, window_for
+from faultline_api.incidents import (
+    group_alert,
+    quiet_incidents,
+    record_resolution,
+    resolve_incident,
+    ungrouped_firing_alerts,
+)
+from faultline_api.investigation import create_investigation, run_investigation
+from faultline_api.models import Incident, Investigation, InvestigationStatus
+from faultline_api.service_graph import ServiceGraphClient
+from faultline_api.settings import get_settings
+
+log = logging.getLogger(__name__)
+settings = get_settings()
+app = App(connector=PsycopgConnector(conninfo=settings.sync_database_url))
+_graph = ServiceGraphClient(settings.prometheus_url)
+
+
+@app.task(name="group_alert", queue="ingest", retry=3)
+async def group_alert_task(alert_id: str) -> None:
+    graph = await _graph.get()
+    async with get_sessionmaker()() as session, session.begin():
+        result = await group_alert(
+            session, uuid.UUID(alert_id), graph, timedelta(seconds=settings.grouping_window_s)
+        )
+    if result and (result.created or result.new_service):
+        log.info("incident %s %s", result.incident_id, "opened" if result.created else "grew")
+        await on_incident_changed(result.incident_id, "opened" if result.created else "grew")
+
+
+@app.task(name="alert_resolved", queue="ingest", retry=3)
+async def alert_resolved_task(alert_id: str) -> None:
+    async with get_sessionmaker()() as session, session.begin():
+        await record_resolution(session, uuid.UUID(alert_id))
+
+
+@app.periodic(cron="* * * * *", periodic_id="sweep_ungrouped")
+@app.task(name="sweep_ungrouped", queue="ingest", queueing_lock="sweep_ungrouped")
+async def sweep_ungrouped(timestamp: int) -> None:
+    """Safety net: alerts whose grouping job was never enqueued (e.g. a crash after commit)."""
+    async with get_sessionmaker()() as session:
+        ids = await ungrouped_firing_alerts(session, timedelta(seconds=30))
+    for alert_id in ids:
+        await group_alert_task.defer_async(alert_id=str(alert_id))
+
+
+async def defer_evidence(incident_id: uuid.UUID) -> None:
+    """Queue one collection per incident; a pending one already covers this request."""
+    with contextlib.suppress(AlreadyEnqueued):
+        await collect_evidence_task.configure(queueing_lock=f"evidence:{incident_id}").defer_async(
+            incident_id=str(incident_id)
+        )
+
+
+async def on_incident_changed(incident_id: uuid.UUID, trigger: str = "grew") -> None:
+    """An incident opened or gained a service: refresh evidence and investigate."""
+    if settings.investigate_automatically:
+        await request_investigation(incident_id, trigger)
+    else:
+        await defer_evidence(incident_id)
+
+
+async def request_investigation(
+    incident_id: uuid.UUID, trigger: str, requested_by: str | None = None
+) -> uuid.UUID | None:
+    """Create a queued run unless one is already queued or running for this incident."""
+    async with get_sessionmaker()() as session, session.begin():
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(727002, hashtext(:id))"), {"id": str(incident_id)}
+        )
+        pending = await session.scalar(
+            select(Investigation.id).where(
+                Investigation.incident_id == incident_id,
+                Investigation.status.in_([InvestigationStatus.QUEUED, InvestigationStatus.RUNNING]),
+            )
+        )
+        if pending is not None:
+            return None
+        inv = await create_investigation(session, incident_id, trigger, requested_by)
+        investigation_id = inv.id
+    await investigate_task.defer_async(investigation_id=str(investigation_id))
+    return investigation_id
+
+
+@app.task(name="investigate", queue="investigate", retry=0)
+async def investigate_task(investigation_id: str) -> None:
+    """Fresh evidence first (so the run sees current telemetry), then the investigator."""
+    sessions = get_sessionmaker()
+    async with sessions() as session:
+        inv = await session.get(Investigation, uuid.UUID(investigation_id))
+        if inv is None:
+            return
+        incident_id = inv.incident_id
+    await collect_evidence(str(incident_id))
+    graph = await _graph.get()
+    async with httpx.AsyncClient(timeout=30) as client:
+        result = await run_investigation(
+            settings, sessions, uuid.UUID(investigation_id), graph, client
+        )
+    log.info(
+        "investigation %s: %s, %d hypotheses",
+        investigation_id,
+        result.status,
+        len(result.hypotheses),
+    )
+
+
+@app.task(name="collect_evidence", queue="evidence", retry=2)
+async def collect_evidence_task(incident_id: str) -> None:
+    await collect_evidence(incident_id)
+
+
+async def collect_evidence(incident_id: str) -> None:
+    async with get_sessionmaker()() as session:
+        incident = await session.get(Incident, uuid.UUID(incident_id))
+        if incident is None:
+            return
+        services = list(incident.services)
+        start, end = window_for(incident, timedelta(seconds=settings.evidence_lookback_s))
+    async with httpx.AsyncClient(timeout=10) as client:
+        collected = await EvidenceCollector(settings, client).collect(services, start, end)
+    async with get_sessionmaker()() as session, session.begin():
+        incident = await session.get_one(Incident, uuid.UUID(incident_id))
+        count = await store(session, incident, collected, start, end)
+    log.info(
+        "incident %s: %d evidence items, failed sources %s", incident_id, count, collected.failures
+    )
+
+
+@app.periodic(cron="* * * * *", periodic_id="refresh_evidence")
+@app.task(name="refresh_evidence", queue="evidence", queueing_lock="refresh_evidence")
+async def refresh_evidence(timestamp: int) -> None:
+    """Keep evidence of open incidents current while they evolve."""
+    async with get_sessionmaker()() as session:
+        ids = (
+            await session.execute(select(Incident.id).where(Incident.status != "resolved"))
+        ).scalars()
+        for incident_id in list(ids):
+            await defer_evidence(incident_id)
+
+
+@app.periodic(cron="* * * * *", periodic_id="auto_resolve")
+@app.task(name="auto_resolve", queue="ingest", queueing_lock="auto_resolve")
+async def auto_resolve(timestamp: int) -> None:
+    quiet = timedelta(seconds=settings.auto_resolve_after_s)
+    async with get_sessionmaker()() as session:
+        ids = await quiet_incidents(session, quiet)
+    for incident_id in ids:
+        async with get_sessionmaker()() as session, session.begin():
+            if await resolve_incident(session, incident_id, "auto", datetime.now(UTC)):
+                log.info("incident %s auto-resolved", incident_id)
+        await defer_evidence(incident_id)

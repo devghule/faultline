@@ -1,0 +1,297 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  detect:
+    name: Detect toolchains
+    runs-on: ubuntu-latest
+    outputs:
+      python: ${{ steps.d.outputs.python }}
+      node: ${{ steps.d.outputs.node }}
+      go: ${{ steps.d.outputs.go }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: d
+        run: |
+          { [ -f pyproject.toml ] && echo python=true || echo python=false; } >> "$GITHUB_OUTPUT"
+          { [ -f pnpm-lock.yaml ] && echo node=true || echo node=false; } >> "$GITHUB_OUTPUT"
+          if find target-system -name go.mod -print -quit | grep -q .; then
+            echo go=true >> "$GITHUB_OUTPUT"
+          else
+            echo go=false >> "$GITHUB_OUTPUT"
+          fi
+
+  repo-hygiene:
+    name: Repo hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint GitHub Actions workflows
+        uses: raven-actions/actionlint@v2
+      - name: Fail on committed .env files
+        run: |
+          if git ls-files | grep -E '(^|/)\.env$'; then
+            echo "::error::.env file committed"; exit 1
+          fi
+
+  python:
+    name: Python (Faultline)
+    needs: detect
+    if: needs.detect.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest -q
+      - name: Fetch the Chaos Lab benchmark (captured goldens and cassettes)
+        run: |
+          mkdir -p /tmp/bench
+          if git fetch -q --depth 1 origin benchmark-data; then
+            git --work-tree=/tmp/bench checkout FETCH_HEAD -- . && git reset -q
+          else
+            echo "no benchmark-data branch yet"
+          fi
+          echo "captured goldens: $(find /tmp/bench/goldens -name '*.json' 2>/dev/null | wc -l)"
+      - name: Eval gate (AI vs rule baseline, regression, citations; offline replay)
+        run: |
+          uv run faultline-eval run --mode replay \
+            --goldens evals/goldens /tmp/bench/goldens --cassettes /tmp/bench/cassettes \
+            --previous docs/evals/benchmark-results.json --results-out eval-results.json
+
+  node:
+    name: Node (web, service-kit, target services)
+    needs: detect
+    if: needs.detect.outputs.node == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm turbo run lint typecheck test build
+        env:
+          TURBO_TELEMETRY_DISABLED: "1"
+
+  go:
+    name: Go (target services)
+    needs: detect
+    if: needs.detect.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+      - name: Vet and test each module
+        run: |
+          find target-system -name go.mod -print0 | while IFS= read -r -d '' f; do
+            mod="$(dirname "$f")"
+            echo "== $mod"
+            (cd "$mod" && go vet ./... && go test ./...)
+          done
+
+  stack-smoke:
+    name: Local stack smoke test
+    needs: [detect, python]
+    if: needs.detect.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and start the stack
+        run: |
+          docker network create faultline-net
+          docker compose -f infra/docker/compose.yaml up -d --build --wait --wait-timeout 180
+      - name: API is healthy
+        run: curl -fsS http://localhost:8000/healthz | tee /dev/stderr | jq -e '.status == "ok"'
+      - name: Migrations applied (incl. Procrastinate schema)
+        run: |
+          tables=$(docker compose -f infra/docker/compose.yaml exec -T faultline-db \
+            psql -U faultline -tAc "select string_agg(tablename, ',' order by tablename) from pg_tables where schemaname='public'")
+          echo "tables: $tables"
+          for t in incidents alerts incident_events evidence procrastinate_jobs; do [[ ",$tables," == *",$t,"* ]]; done
+      - name: Postgres extensions are installed
+        run: |
+          exts=$(docker compose -f infra/docker/compose.yaml exec -T faultline-db \
+            psql -U faultline -tAc "select string_agg(extname, ',' order by extname) from pg_extension")
+          echo "extensions: $exts"
+          [[ "$exts" == *vector* && "$exts" == *pg_trgm* ]]
+      - name: Container runs as non-root
+        run: |
+          user=$(docker compose -f infra/docker/compose.yaml exec -T faultline-api id -un)
+          echo "user: $user"; [ "$user" = "app" ]
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f infra/docker/compose.yaml logs --no-color
+      - name: Tear down
+        if: always()
+        run: docker compose -f infra/docker/compose.yaml down -v
+
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  pr-title:
+    name: PR title is a Conventional Commit
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          printf '%s\n' "$TITLE" > /tmp/title
+          bash scripts/hooks/check-commit-msg.sh /tmp/title
+
+  obs-smoke:
+    name: Observability stack smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start the stack
+        run: |
+          docker network create faultline-net
+          docker compose -f infra/docker/compose.observability.yaml up -d --wait --wait-timeout 180
+      - name: Send telemetry and find it in every backend
+        run: bash scripts/ci/obs-smoke.sh
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f infra/docker/compose.observability.yaml logs --no-color --tail=200
+      - name: Tear down
+        if: always()
+        run: docker compose -f infra/docker/compose.observability.yaml down -v
+
+  target-smoke:
+    name: Target system end-to-end test
+    runs-on: ubuntu-latest
+    env:
+      # Deterministic checks: no random card declines (a normal 402 outcome) in this job.
+      GATEWAY_DECLINE_RATE: "0"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start observability stack and target system
+        run: |
+          docker network create faultline-net
+          docker compose -f infra/docker/compose.observability.yaml up -d --wait --wait-timeout 180
+          docker compose -f infra/docker/compose.target.yaml up -d --build --wait --wait-timeout 300
+      - name: Requests, traces, metrics and logs end to end
+        run: bash scripts/ci/target-smoke.sh
+      - name: Deploy a new version and check the deploy annotation and version label
+        run: bash scripts/ci/deploy-check.sh
+      - name: Logs on failure
+        if: failure()
+        run: |
+          docker compose -f infra/docker/compose.target.yaml logs --no-color --tail=200
+          docker compose -f infra/docker/compose.observability.yaml logs --no-color --tail=50
+      - name: Tear down
+        if: always()
+        run: |
+          docker compose -f infra/docker/compose.target.yaml down -v
+          docker compose -f infra/docker/compose.observability.yaml down -v
+
+  faultline-e2e:
+    name: Faultline end-to-end test
+    needs: [detect, python]
+    if: needs.detect.outputs.python == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      FAULTLINE_AUTH_MODE: disabled
+      AUTO_RESOLVE_AFTER_S: "30"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start observability, Faultline and the target system
+        run: |
+          docker network create faultline-net
+          docker compose -f infra/docker/compose.observability.yaml up -d --wait --wait-timeout 180
+          docker compose -f infra/docker/compose.yaml up -d --build --wait --wait-timeout 240
+          docker compose -f infra/docker/compose.target.yaml up -d --build --wait --wait-timeout 300
+      - name: Fault -> alerts -> incident with timeline, evidence and graph -> auto-resolve
+        run: bash scripts/ci/faultline-e2e.sh
+      - name: Logs on failure
+        if: failure()
+        run: |
+          docker compose -f infra/docker/compose.yaml logs --no-color --tail=300
+          docker compose -f infra/docker/compose.observability.yaml logs --no-color --tail=80 alertmanager prometheus
+      - name: Tear down
+        if: always()
+        run: |
+          docker compose -f infra/docker/compose.target.yaml down -v
+          docker compose -f infra/docker/compose.yaml down -v
+          docker compose -f infra/docker/compose.observability.yaml down -v
+
+  observability-config:
+    name: Observability config (promtool, amtool, dashboards)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prometheus config, rules and rule unit tests
+        run: |
+          docker run --rm -v "$PWD/observability/prometheus:/p" --entrypoint promtool prom/prometheus:v3.4.1 \
+            check config /p/prometheus.yml --syntax-only
+          docker run --rm -v "$PWD/observability/prometheus:/p" --entrypoint promtool prom/prometheus:v3.4.1 \
+            check rules /p/rules/alerts.yml /p/rules/slo.yml
+          docker run --rm -v "$PWD/observability/prometheus:/p" -w /p/tests --entrypoint promtool prom/prometheus:v3.4.1 \
+            test rules alerts.test.yml
+      - name: Alertmanager config
+        run: |
+          docker run --rm -v "$PWD/observability/alertmanager:/a" --entrypoint amtool prom/alertmanager:v0.28.1 \
+            check-config /a/alertmanager.yml
+      - name: Dashboards match their generator
+        run: |
+          python3 scripts/dashboards/generate.py
+          git diff --exit-code observability/grafana/dashboards
+
+  ci-ok:
+    name: ci-ok
+    runs-on: ubuntu-latest
+    needs:
+      [
+        detect,
+        repo-hygiene,
+        secret-scan,
+        pr-title,
+        python,
+        node,
+        go,
+        stack-smoke,
+        obs-smoke,
+        target-smoke,
+        faultline-e2e,
+        observability-config,
+      ]
+    if: always()
+    steps:
+      - name: All required jobs passed or were skipped
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -e 'to_entries | all(.value.result == "success" or .value.result == "skipped")'

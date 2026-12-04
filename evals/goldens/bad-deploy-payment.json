@@ -1,0 +1,70 @@
+{
+ "name": "bad-deploy-payment",
+ "fault": "bad_deploy",
+ "source": "synthetic",
+ "description": "payment-service 1.1.0 is deployed two minutes before its error rate jumps.",
+ "expected": {
+  "services": [
+   "payment-service"
+  ],
+  "categories": [
+   "bad_deploy",
+   "application_errors"
+  ]
+ },
+ "context": {
+  "id": "3c05891a-f7a7-5e02-95a3-a833e772bbe6",
+  "title": "HighErrorRate on payment-service",
+  "services": [
+   "payment-service",
+   "order-service"
+  ],
+  "related_services": [
+   "inventory-service"
+  ],
+  "alerts": [
+   {
+    "name": "HighErrorRate",
+    "service": "payment-service",
+    "status": "firing",
+    "summary": "target/payment-service: 22% of requests fail with 5xx",
+    "starts_at": "2026-12-04T10:00:00+00:00"
+   }
+  ],
+  "evidence": [
+   {
+    "id": "983ce638-4a8a-50ae-9b46-5ff80bafde32",
+    "kind": "deploy",
+    "service": "payment-service",
+    "title": "Deployed payment-service 1.0.0 → 1.1.0",
+    "summary": "{\"at\": \"2026-12-04T09:58:00+00:00\", \"version\": \"1.1.0\", \"text\": \"Deployed payment-service 1.0.0 \\u2192 1.1.0\"}"
+   },
+   {
+    "id": "49125146-9c79-5984-99a8-ad976aa54c64",
+    "kind": "metric_window",
+    "service": "payment-service",
+    "title": "payment-service: 5xx error ratio",
+    "summary": "summary={\"unit\": \"ratio\", \"min\": 0.001, \"max\": 0.22, \"last\": 0.22, \"changed\": true, \"baseline_mean\": 0.001, \"recent_mean\": 0.22} samples=[0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.22, 0.22, 0.22, 0.22]"
+   },
+   {
+    "id": "4c0b56bd-15d3-5874-9949-679e7011ae8a",
+    "kind": "metric_window",
+    "service": "payment-service",
+    "title": "payment-service: p95 database operation latency",
+    "summary": "summary={\"unit\": \"seconds\", \"min\": 0.004, \"max\": 0.004, \"last\": 0.004, \"changed\": false} samples=[0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004]"
+   },
+   {
+    "id": "cfad38d3-35d1-54d0-9736-daa2cc2e9db7",
+    "kind": "log_sample",
+    "service": "payment-service",
+    "title": "payment-service: recent error/warning logs",
+    "summary": "{\"level\":\"error\",\"msg\":\"TypeError: Cannot read properties of undefined (reading 'currency')\",\"version\":\"1.1.0\"}\n{\"level\":\"error\",\"msg\":\"TypeError: Cannot read properties of undefined (reading 'currency')\",\"version\":\"1.1.0\"}\n{\"level\":\"error\",\"msg\":\"TypeError: Cannot read properties of undefined (reading 'currency')\",\"version\":\"1.1.0\"}"
+   }
+  ],
+  "timeline": [
+   "2026-12-04T09:58:00+00:00 deploy Deployed payment-service 1.0.0 → 1.1.0"
+  ],
+  "similar": []
+ },
+ "tool_results": []
+}

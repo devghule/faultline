@@ -1,0 +1,37 @@
+# Git hooks (https://lefthook.dev). Installed by `task setup` (or `pnpm exec lefthook install`).
+# Hooks run on staged files only and re-stage anything they auto-fix.
+# CI runs the same checks, so a skipped hook (git commit --no-verify) cannot sneak bad code into main.
+
+pre-commit:
+  parallel: false
+  commands:
+    ruff:
+      glob: "*.py"
+      run: uv run ruff check --fix {staged_files} && uv run ruff format {staged_files}
+      stage_fixed: true
+
+    eslint:
+      root: "apps/web/"
+      glob: "*.{ts,tsx}"
+      run: pnpm exec eslint --fix {staged_files}
+      stage_fixed: true
+
+    prettier:
+      glob: "*.{ts,tsx,js,jsx,json,yml,yaml,css,html}"
+      exclude:
+        - pnpm-lock.yaml
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+
+    gofmt:
+      glob: "*.go"
+      run: gofmt -w {staged_files}
+      stage_fixed: true
+
+    gitleaks:
+      run: bash scripts/hooks/secret-scan.sh
+
+commit-msg:
+  commands:
+    conventional-commit:
+      run: bash scripts/hooks/check-commit-msg.sh {1}

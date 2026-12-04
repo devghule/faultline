@@ -1,0 +1,91 @@
+{
+ "name": "pool-exhaustion-payment",
+ "fault": "pool_exhaustion",
+ "source": "synthetic",
+ "description": "Every payment-service DB connection is held; requests time out acquiring one.",
+ "expected": {
+  "services": [
+   "payment-service"
+  ],
+  "categories": [
+   "connection_pool_exhaustion"
+  ]
+ },
+ "context": {
+  "id": "7040ffd9-b989-5fad-aba9-3b849063774c",
+  "title": "DBPoolSaturated on payment-service",
+  "services": [
+   "payment-service",
+   "order-service"
+  ],
+  "related_services": [
+   "inventory-service"
+  ],
+  "alerts": [
+   {
+    "name": "DBPoolSaturated",
+    "service": "payment-service",
+    "status": "firing",
+    "summary": "target/payment-service: connection pool saturated",
+    "starts_at": "2026-12-04T10:00:00+00:00"
+   },
+   {
+    "name": "HighErrorRate",
+    "service": "payment-service",
+    "status": "firing",
+    "summary": "target/payment-service: 100% of requests fail with 5xx",
+    "starts_at": "2026-12-04T10:00:00+00:00"
+   }
+  ],
+  "evidence": [
+   {
+    "id": "a87f48eb-cc84-50f5-942a-baff7b9b0c12",
+    "kind": "metric_window",
+    "service": "payment-service",
+    "title": "payment-service: 5xx error ratio",
+    "summary": "summary={\"unit\": \"ratio\", \"min\": 0.001, \"max\": 1.0, \"last\": 1.0, \"changed\": true, \"baseline_mean\": 0.001, \"recent_mean\": 1.0} samples=[0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 1.0, 1.0, 1.0, 1.0]"
+   },
+   {
+    "id": "ffa7deaf-537c-5ad0-a6b9-f9bc881cdda6",
+    "kind": "metric_window",
+    "service": "payment-service",
+    "title": "payment-service: p95 request latency",
+    "summary": "summary={\"unit\": \"seconds\", \"min\": 0.04, \"max\": 2.0, \"last\": 2.0, \"changed\": true, \"baseline_mean\": 0.04, \"recent_mean\": 2.0} samples=[0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 2.0, 2.0, 2.0, 2.0]"
+   },
+   {
+    "id": "c6dc0b29-06ae-50b7-ab6e-0199b70ff169",
+    "kind": "metric_window",
+    "service": "payment-service",
+    "title": "payment-service: p95 database operation latency",
+    "summary": "summary={\"unit\": \"seconds\", \"min\": 0.004, \"max\": 0.004, \"last\": 0.004, \"changed\": false} samples=[0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004]"
+   },
+   {
+    "id": "29a9e377-ea8f-5250-b2d2-ed6498558032",
+    "kind": "log_sample",
+    "service": "payment-service",
+    "title": "payment-service: recent error/warning logs",
+    "summary": "{\"level\":\"error\",\"msg\":\"timeout exceeded when trying to connect\",\"err\":\"Error: timeout exceeded when trying to connect\"}\n{\"level\":\"error\",\"msg\":\"timeout exceeded when trying to connect\",\"err\":\"Error: timeout exceeded when trying to connect\"}\n{\"level\":\"error\",\"msg\":\"timeout exceeded when trying to connect\",\"err\":\"Error: timeout exceeded when trying to connect\"}\n{\"level\":\"error\",\"msg\":\"timeout exceeded when trying to connect\",\"err\":\"Error: timeout exceeded when trying to connect\"}"
+   }
+  ],
+  "timeline": [],
+  "similar": []
+ },
+ "tool_results": [
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "payment-service",
+    "metric": "db_pool_usage"
+   },
+   "evidence": [
+    {
+     "id": "ebd9e78e-2fef-5dbd-bfc8-5616ba5211b3",
+     "kind": "metric_window",
+     "service": "payment-service",
+     "title": "payment-service: DB connection pool usage",
+     "summary": "summary={\"unit\": \"ratio\", \"min\": 0.2, \"max\": 1.0, \"last\": 1.0, \"changed\": true, \"baseline_mean\": 0.2, \"recent_mean\": 1.0} samples=[0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 1.0, 1.0, 1.0, 1.0]"
+    }
+   ]
+  }
+ ]
+}

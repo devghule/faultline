@@ -1,0 +1,153 @@
+# Alert rules for the target system (ADR 0006). In M2, Alertmanager sends these to Faultline.
+# Labels: severity (page | warning), service. Annotations describe the symptom only, never a cause.
+groups:
+  - name: slo-burn-rate
+    rules:
+      # Multi-window burn rate (Google SRE workbook): fast burn pages when both the short and
+      # the long window burn the budget 14.4x faster than allowed.
+      - alert: SLOFastBurn
+        expr: slo:burn_rate:5m > 14.4 and slo:burn_rate:1h > 14.4
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.slo }} is burning its error budget {{ $value | humanize }}x too fast"
+      - alert: SLOSlowBurn
+        expr: slo:burn_rate:5m > 3 and slo:burn_rate:1h > 3
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.slo }} is burning its error budget {{ $value | humanize }}x too fast"
+
+  - name: http
+    rules:
+      - alert: HighErrorRate
+        expr: |
+          (
+            sum by (job) (rate(http_server_request_duration_seconds_count{job=~"target/.+",http_response_status_code=~"5.."}[2m]))
+            / sum by (job) (rate(http_server_request_duration_seconds_count{job=~"target/.+"}[2m]))
+          ) > 0.05
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.job }}: {{ $value | humanizePercentage }} of requests fail with 5xx"
+      - alert: HighLatencyP95
+        expr: |
+          histogram_quantile(0.95, sum by (job, le) (rate(http_server_request_duration_seconds_bucket{job=~"target/.+"}[2m]))) > 0.5
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }}: p95 latency is {{ $value | humanizeDuration }}"
+      - alert: OrderTrafficStopped
+        expr: |
+          sum(rate(http_server_request_duration_seconds_count{job="target/order-service",http_route="/orders"}[2m])) == 0
+          or absent(http_server_request_duration_seconds_count{job="target/order-service",http_route="/orders"})
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "order-service receives no order traffic"
+
+  - name: dependencies
+    rules:
+      - alert: UpstreamCallsFailing
+        # Failures are counted by the services' HTTP client (timeouts, network errors, 5xx).
+        # 4xx are business outcomes (e.g. 402 declined) and are not failures.
+        expr: |
+          (
+            sum by (job, server_address) (rate(http_client_request_failures_total{job=~"target/.+"}[2m]))
+            / sum by (job, server_address) (rate(http_client_request_duration_seconds_count{job=~"target/.+"}[2m]))
+          ) > 0.1
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.job }}: {{ $value | humanizePercentage }} of calls to {{ $labels.server_address }} fail"
+      - alert: UpstreamCallsSlow
+        expr: |
+          histogram_quantile(0.95, sum by (job, server_address, le) (rate(http_client_request_duration_seconds_bucket{job=~"target/.+"}[2m]))) > 1
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }}: p95 of calls to {{ $labels.server_address }} is {{ $value | humanizeDuration }}"
+      - alert: DBPoolSaturated
+        expr: |
+          max by (job) (db_client_connection_pending_requests{job=~"target/.+"}) > 0
+          or (
+            sum by (job) (db_client_connection_count{job=~"target/.+",db_client_connection_state="used"})
+            / sum by (job) (db_client_connection_max{job=~"target/.+"})
+          ) > 0.9
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.job }}: requests are waiting for a database connection"
+      - alert: SlowDatabaseQueries
+        expr: |
+          histogram_quantile(0.95, sum by (job, le) (rate(db_client_operation_duration_seconds_bucket{job=~"target/.+"}[2m]))) > 0.25
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }}: p95 database operation time is {{ $value | humanizeDuration }}"
+
+  - name: messaging
+    rules:
+      - alert: OutboxBacklog
+        expr: max by (job) (outbox_backlog{job=~"target/.+"}) > 50
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }}: {{ $value }} events waiting to be published"
+      - alert: QueueBacklog
+        expr: max by (queue) (rabbitmq_queue_messages_ready{queue="notifications.order-placed"}) > 100
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} messages waiting in {{ $labels.queue }}"
+      - alert: MessagesDeadLettered
+        expr: max by (queue) (rabbitmq_queue_messages_ready{queue=~".+\\.dlq"}) > 0
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} messages in dead-letter queue {{ $labels.queue }}"
+      - alert: NotificationsFailing
+        expr: sum by (job) (rate(notifications_processed_total{outcome=~"retried|dead_lettered"}[2m])) > 0.1
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }}: {{ $value | humanize }} notification sends per second fail"
+
+  - name: cache
+    rules:
+      # Most item-cache operations error: reads fall back to Postgres (slower, more DB load).
+      - alert: CacheUnavailable
+        expr: |
+          (
+            sum by (job) (rate(cache_operations_total{job=~"target/.+",result="error"}[2m]))
+            / sum by (job) (rate(cache_operations_total{job=~"target/.+"}[2m]))
+          ) > 0.5
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }}: {{ $value | humanizePercentage }} of cache operations fail"
+
+  - name: runtime
+    rules:
+      - alert: EventLoopLag
+        expr: max by (job) (nodejs_eventloop_delay_p99_seconds{job=~"target/.+"}) > 0.2
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }}: event loop p99 delay is {{ $value | humanizeDuration }}"
+      # Resident memory keeps rising (> 1 MiB/s over 5 min) or is very high: a leak or
+      # unbounded cache. deriv() on a gauge, so a single spike does not fire.
+      - alert: MemoryGrowing
+        expr: |
+          max by (job) (deriv(process_memory_rss_bytes{job=~"target/.+"}[5m])) > 1048576
+          or max by (job) (process_memory_rss_bytes{job=~"target/.+"}) > 536870912
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.job }}: resident memory is growing or above 512 MiB"
+      - alert: ScrapeTargetDown
+        expr: up{job=~"rabbitmq|otel-collector"} == 0
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.job }} is not reachable by Prometheus"

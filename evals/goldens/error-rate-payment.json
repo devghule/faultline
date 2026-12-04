@@ -1,0 +1,135 @@
+{
+ "name": "error-rate-payment",
+ "fault": "error_rate",
+ "source": "synthetic",
+ "description": "payment-service returns 503 for half of its requests; order-service sees the failures.",
+ "expected": {
+  "services": [
+   "payment-service"
+  ],
+  "categories": [
+   "application_errors"
+  ]
+ },
+ "context": {
+  "id": "7300f16f-5e5d-57c0-aeea-7418ae6734e6",
+  "title": "HighErrorRate on payment-service",
+  "services": [
+   "payment-service",
+   "order-service"
+  ],
+  "related_services": [
+   "inventory-service"
+  ],
+  "alerts": [
+   {
+    "name": "HighErrorRate",
+    "service": "payment-service",
+    "status": "firing",
+    "summary": "target/payment-service: 49% of requests fail with 5xx",
+    "starts_at": "2026-12-04T10:00:00+00:00"
+   },
+   {
+    "name": "HighErrorRate",
+    "service": "order-service",
+    "status": "firing",
+    "summary": "target/order-service: 31% of requests fail with 5xx",
+    "starts_at": "2026-12-04T10:00:00+00:00"
+   }
+  ],
+  "evidence": [
+   {
+    "id": "7d2406fe-0fa3-5f82-b9f1-84a3cc140140",
+    "kind": "metric_window",
+    "service": "payment-service",
+    "title": "payment-service: 5xx error ratio",
+    "summary": "summary={\"unit\": \"ratio\", \"min\": 0.002, \"max\": 0.49, \"last\": 0.49, \"changed\": true, \"baseline_mean\": 0.002, \"recent_mean\": 0.49} samples=[0.002, 0.002, 0.002, 0.002, 0.002, 0.002, 0.002, 0.002, 0.49, 0.49, 0.49, 0.49]"
+   },
+   {
+    "id": "5624d41c-2e93-5123-837a-b39f6408b37a",
+    "kind": "metric_window",
+    "service": "order-service",
+    "title": "order-service: 5xx error ratio",
+    "summary": "summary={\"unit\": \"ratio\", \"min\": 0.001, \"max\": 0.31, \"last\": 0.31, \"changed\": true, \"baseline_mean\": 0.001, \"recent_mean\": 0.31} samples=[0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.31, 0.31, 0.31, 0.31]"
+   },
+   {
+    "id": "c9b741fd-599c-557a-b9e5-1ee4be5f1866",
+    "kind": "metric_window",
+    "service": "payment-service",
+    "title": "payment-service: p95 request latency",
+    "summary": "summary={\"unit\": \"seconds\", \"min\": 0.04, \"max\": 0.04, \"last\": 0.04, \"changed\": false} samples=[0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04]"
+   },
+   {
+    "id": "edf62bd2-31f1-5f50-ba64-7ee687540ad3",
+    "kind": "metric_window",
+    "service": "payment-service",
+    "title": "payment-service: p95 database operation latency",
+    "summary": "summary={\"unit\": \"seconds\", \"min\": 0.004, \"max\": 0.004, \"last\": 0.004, \"changed\": false} samples=[0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004]"
+   },
+   {
+    "id": "ad2bef7d-ebcc-578a-a1d2-dd26ff338984",
+    "kind": "metric_window",
+    "service": "payment-service",
+    "title": "payment-service: request rate",
+    "summary": "summary={\"unit\": \"req/s\", \"min\": 20, \"max\": 20, \"last\": 20, \"changed\": false} samples=[20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20]"
+   },
+   {
+    "id": "a3f18fe9-a43e-5c2d-a6aa-c3c6068c775b",
+    "kind": "log_sample",
+    "service": "payment-service",
+    "title": "payment-service: recent error/warning logs",
+    "summary": "{\"level\":\"error\",\"msg\":\"request failed\",\"status\":503,\"route\":\"/payments\"}\n{\"level\":\"error\",\"msg\":\"request failed\",\"status\":503,\"route\":\"/payments\"}\n{\"level\":\"error\",\"msg\":\"request failed\",\"status\":503,\"route\":\"/payments\"}"
+   },
+   {
+    "id": "034c7bd9-f2f0-5e44-a4b7-093350558a71",
+    "kind": "log_sample",
+    "service": "order-service",
+    "title": "order-service: recent error/warning logs",
+    "summary": "{\"level\":\"error\",\"msg\":\"payment call failed\",\"status\":503,\"upstream\":\"payment-service\"}\n{\"level\":\"error\",\"msg\":\"payment call failed\",\"status\":503,\"upstream\":\"payment-service\"}\n{\"level\":\"error\",\"msg\":\"payment call failed\",\"status\":503,\"upstream\":\"payment-service\"}"
+   },
+   {
+    "id": "cfa3cad1-1398-5d7e-ac9e-fa7ac2026bdf",
+    "kind": "trace_sample",
+    "service": "payment-service",
+    "title": "payment-service: error trace POST /orders",
+    "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 38}"
+   }
+  ],
+  "timeline": [],
+  "similar": []
+ },
+ "tool_results": [
+  {
+   "query": {
+    "tool": "dependency_calls",
+    "service": "order-service",
+    "metric": null
+   },
+   "evidence": [
+    {
+     "id": "0c896b17-bccf-570c-8e7a-35a3757f483d",
+     "kind": "metric_window",
+     "service": "order-service",
+     "title": "order-service: calls to its dependencies",
+     "summary": "[{\"server\": \"payment-service\", \"rps\": 9.8, \"fail_ratio\": 0.49, \"p95_s\": 0.05}, {\"server\": \"inventory-service\", \"rps\": 9.8, \"fail_ratio\": 0.0, \"p95_s\": 0.03}]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "payment-service",
+    "metric": "db_pool_usage"
+   },
+   "evidence": [
+    {
+     "id": "dc87e33d-d8dc-5397-bd2f-9b93315c9708",
+     "kind": "metric_window",
+     "service": "payment-service",
+     "title": "payment-service: DB connection pool usage",
+     "summary": "summary={\"unit\": \"ratio\", \"min\": 0.2, \"max\": 0.2, \"last\": 0.2, \"changed\": false} samples=[0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]"
+    }
+   ]
+  }
+ ]
+}
