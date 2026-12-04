@@ -22,7 +22,7 @@ describe("ApiStatus", () => {
     renderWithClient();
 
     expect(await screen.findByText("API ok · v0.0.0 · development")).toBeInTheDocument();
-    expect(fetch).toHaveBeenCalledWith("/api/healthz", expect.anything());
+    expect(fetch).toHaveBeenCalledWith("/healthz", expect.anything());
   });
 
   it("shows an alert when the API is unreachable", async () => {

@@ -8,16 +8,40 @@ export class HttpError extends Error {
   }
 }
 
-const API_BASE = "/api";
+interface RequestOptions {
+  timeoutMs?: number;
+}
 
-/** Typed JSON GET with a timeout. All API calls go through here. */
-export async function getJson<T>(path: string, { timeoutMs = 5000 } = {}): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    headers: { Accept: "application/json" },
-    signal: AbortSignal.timeout(timeoutMs),
+async function request<T>(method: "GET" | "POST", path: string, opts: RequestOptions): Promise<T> {
+  const response = await fetch(path, {
+    method,
+    credentials: "same-origin",
+    headers: {
+      Accept: "application/json",
+      // State-changing calls must carry this; the API rejects them otherwise (CSRF).
+      ...(method === "POST" ? { "X-Requested-With": "faultline" } : {}),
+    },
+    signal: AbortSignal.timeout(opts.timeoutMs ?? 8000),
   });
   if (!response.ok) {
-    throw new HttpError(response.status, `GET ${path} failed with ${String(response.status)}`);
+    throw new HttpError(
+      response.status,
+      `${method} ${path} failed with ${String(response.status)}`,
+    );
   }
+  if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/** Typed JSON GET with a timeout. All API reads go through here. */
+export function getJson<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  return request<T>("GET", path, opts);
+}
+
+export function postJson<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  return request<T>("POST", path, opts);
+}
+
+export function isUnauthorized(error: unknown): boolean {
+  return error instanceof HttpError && error.status === 401;
 }

@@ -13,10 +13,12 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    // The UI calls /api/* and the dev server forwards to the Faultline API, so the
-    // browser never needs CORS in development.
+    // The dev server forwards API, auth and health calls to the Faultline API, so the
+    // browser stays same-origin (session cookie, SSE) and never needs CORS locally.
     proxy: {
-      "/api": { target: apiTarget, changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, "") },
+      "/api": { target: apiTarget },
+      "/auth": { target: apiTarget },
+      "/healthz": { target: apiTarget },
     },
   },
   test: {
