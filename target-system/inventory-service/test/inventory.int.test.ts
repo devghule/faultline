@@ -127,6 +127,9 @@ describe("database faults (real Postgres)", () => {
     );
     expect(slow).toBeGreaterThanOrEqual(250);
     await stop(String(fault.body.id));
+    // Stopping ends the fault, but a lock taken just before can still be held for one
+    // hold_ms cycle; wait it out so the comparison measures the fault, not that tail.
+    await new Promise((r) => setTimeout(r, 800));
     const fast = await timed(() =>
       http()
         .post("/reservations")
