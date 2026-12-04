@@ -53,6 +53,9 @@ services:
       ]
     volumes:
       - ../../observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    configs:
+      - source: faultline_webhook_token
+        target: /etc/alertmanager/secrets/faultline-webhook-token
     ports:
       - "9093:9093"
     healthcheck:
@@ -105,6 +108,10 @@ services:
       interval: 5s
       timeout: 3s
       retries: 30
+
+configs:
+  faultline_webhook_token:
+    content: ${ALERT_WEBHOOK_TOKEN:-local-dev-webhook-token}
 
 volumes:
   prometheus-data:
