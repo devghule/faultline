@@ -1,0 +1,27 @@
+# Chart from main; environment values and image tags from the deploy branch, which CI
+# updates after pushing images (main is protected, so CI never writes to it).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: faultline
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/devghule/faultline.git
+      targetRevision: main
+      path: infra/helm/faultline
+      helm:
+        valueFiles:
+          - $deploy/infra/argocd/values/faultline.yaml
+    - repoURL: https://github.com/devghule/faultline.git
+      targetRevision: deploy
+      ref: deploy
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: faultline
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]

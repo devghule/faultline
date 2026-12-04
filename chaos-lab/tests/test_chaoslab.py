@@ -11,8 +11,11 @@ from faultline_chaoslab.catalog import FAULTS, PORTS, plan
 from faultline_chaoslab.lab import Lab, LabConfig, RunRecord, grouping_correct
 
 
-def test_ten_faults_with_ground_truth() -> None:
-    assert len(FAULTS) == 10
+def test_faults_per_backend_with_ground_truth() -> None:
+    compose = {n for n, f in FAULTS.items() if "compose" in f.backends}
+    k8s = {n for n, f in FAULTS.items() if "k8s" in f.backends}
+    assert len(compose) == 10
+    assert k8s == (compose - {"bad_deploy"}) | {"pod_kill", "network_delay", "cpu_stress"}
     for spec in FAULTS.values():
         assert spec.categories
         assert spec.targets
@@ -24,7 +27,7 @@ def test_plan_is_deterministic_balanced_and_has_hard_cases() -> None:
     kinds = Counter(s.kind for s in a)
     assert 0.08 <= (kinds["noise"] + kinds["concurrent"] + kinds["decoy_deploy"]) / 200 <= 0.25
     singles = Counter(s.injections[0].fault for s in a if s.kind == "single")
-    assert set(singles) == set(FAULTS)
+    assert set(singles) == {n for n, f in FAULTS.items() if "compose" in f.backends}
     assert max(singles.values()) - min(singles.values()) <= 1  # balanced rotation
     assert plan(10, seed=1)[0].injections != plan(10, seed=2)[0].injections
 
@@ -195,3 +198,60 @@ def _fast_clock() -> Any:
         return t["now"]
 
     return clock
+
+
+def test_k8s_plan_never_deploys_by_hand() -> None:
+    scenarios = plan(200, seed=4, backend="k8s")
+    faults = {i.fault for s in scenarios for i in s.injections}
+    assert "bad_deploy" not in faults
+    assert {"pod_kill", "network_delay", "cpu_stress"} <= faults
+    assert not any(s.kind == "decoy_deploy" for s in scenarios)
+
+
+def test_chaos_mesh_manifests_are_labelled_and_scoped() -> None:
+    import random
+
+    from faultline_chaoslab.lab import chaos_mesh_manifest
+
+    for fault in ("pod_kill", "network_delay", "cpu_stress"):
+        inj = FAULTS[fault].sample(random.Random(1), 240)
+        m = chaos_mesh_manifest(inj, "target", suffix="1")
+        assert m["metadata"]["labels"]["faultline.dev/chaoslab"] == "true"
+        assert m["metadata"]["namespace"] == "target"
+        assert len(m["metadata"]["name"]) <= 63
+        assert m["spec"]["selector"]["namespaces"] == ["target"]
+    kill = chaos_mesh_manifest(FAULTS["pod_kill"].sample(random.Random(1), 240), "target")
+    assert kill["spec"]["action"] == "container-kill"  # same pod: the restart count rises
+    delay = chaos_mesh_manifest(FAULTS["network_delay"].sample(random.Random(1), 240), "target")
+    assert delay["spec"]["selector"]["labelSelectors"] == {
+        "app.kubernetes.io/name": "order-service"
+    }
+    assert delay["spec"]["target"]["selector"]["labelSelectors"] == {
+        "app.kubernetes.io/name": "payment-service"
+    }
+
+
+def test_k8s_config_uses_cluster_dns() -> None:
+    cfg = LabConfig.for_k8s()
+    assert (
+        cfg.service_url("payment-service") == "http://payment-service.target.svc.cluster.local:8082"
+    )
+    assert LabConfig().service_url("payment-service") == "http://localhost:8082"
+
+
+async def test_chaos_mesh_inject_and_stop_use_kubectl(tmp_path: Path) -> None:
+    import random
+
+    log = tmp_path / "kubectl.log"
+    fake = tmp_path / "kubectl"
+    fake.write_text(f'#!/bin/sh\necho "$@" >> {log}\ncat >> {log} 2>/dev/null || true\n')
+    fake.chmod(0o755)
+    inj = FAULTS["cpu_stress"].sample(random.Random(1), 240)
+    async with httpx.AsyncClient() as http:
+        lab = Lab(LabConfig.for_k8s(kubectl=str(fake)), http)
+        handle = await lab.inject(inj)
+        await lab.stop(inj, handle)
+    text = log.read_text()
+    assert "apply -f -" in text
+    assert '"kind": "StressChaos"' in text
+    assert f"faultline.dev/chaoslab-target={inj.target}" in text

@@ -14,6 +14,7 @@ from faultline_investigator.models import Category, Hypothesis, IncidentContext
 # alertname -> (category, specificity). More specific alerts outrank generic symptoms.
 ALERT_RULES: dict[str, tuple[Category, float]] = {
     "CacheUnavailable": (Category.CACHE_FAILURE, 9),
+    "PodRestarting": (Category.CRASH_RESTART, 9),
     "DBPoolSaturated": (Category.CONNECTION_POOL_EXHAUSTION, 8),
     "SlowDatabaseQueries": (Category.DATABASE_SLOW_QUERIES, 8),
     "MemoryGrowing": (Category.RESOURCE_EXHAUSTION, 8),

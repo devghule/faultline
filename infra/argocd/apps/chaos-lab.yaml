@@ -1,0 +1,26 @@
+# Chaos Lab captures in the cluster (suspended by default: it injects real faults).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: chaos-lab
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: default
+  sources:
+    - repoURL: https://github.com/devghule/faultline.git
+      targetRevision: main
+      path: infra/helm/chaos-lab
+      helm:
+        valueFiles:
+          - $deploy/infra/argocd/values/chaos-lab.yaml
+    - repoURL: https://github.com/devghule/faultline.git
+      targetRevision: deploy
+      ref: deploy
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: chaos-lab
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]

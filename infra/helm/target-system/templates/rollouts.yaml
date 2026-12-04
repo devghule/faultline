@@ -1,0 +1,56 @@
+{{- if .Values.rollouts.enabled }}
+{{- /* Canary check: the new version's 5xx ratio must stay under maxErrorRatio. No
+traffic yet (NaN) counts as healthy; three checks, one minute apart. */}}
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: error-ratio
+spec:
+  args:
+    - name: service
+    - name: version
+  metrics:
+    - name: error-ratio
+      interval: 1m
+      count: 3
+      failureLimit: 1
+      successCondition: "isNaN(result[0]) || result[0] < {{ .Values.rollouts.maxErrorRatio }}"
+      provider:
+        prometheus:
+          address: http://prometheus.observability.svc.cluster.local:9090
+          query: |
+            sum(rate(http_server_request_duration_seconds_count{job="target/{{ "{{" }}args.service{{ "}}" }}",service_version="{{ "{{" }}args.version{{ "}}" }}",http_response_status_code=~"5.."}[2m]))
+            /
+            sum(rate(http_server_request_duration_seconds_count{job="target/{{ "{{" }}args.service{{ "}}" }}",service_version="{{ "{{" }}args.version{{ "}}" }}"}[2m]))
+{{- end }}
+{{- if .Values.deployAnnotations.enabled }}
+{{- range $svc, $version := .Values.versions }}
+---
+{{- /* One Job per service version (names are immutable, so a new version means a new
+Job); it records the deploy as a Grafana annotation for Faultline's evidence. */}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: annotate-{{ $svc }}-{{ $version | replace "." "-" | replace "+" "-" | lower | trunc 20 }}
+spec:
+  backoffLimit: 10
+  ttlSecondsAfterFinished: 604800
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: annotate
+          image: curlimages/curl:8.14.1
+          envFrom:
+            - secretRef:
+                name: {{ $.Values.secretName }}
+          command:
+            - sh
+            - -c
+            - >-
+              curl -fsS -u "$GRAFANA_ADMIN_USER:$GRAFANA_ADMIN_PASSWORD"
+              -H 'content-type: application/json'
+              -d '{"tags":["deploy","{{ $svc }}","version:{{ $version }}"],"text":"Deployed {{ $svc }} {{ $version }}"}'
+              {{ $.Values.deployAnnotations.grafanaUrl }}/api/annotations
+{{- end }}
+{{- end }}

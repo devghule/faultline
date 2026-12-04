@@ -3,6 +3,7 @@
 FAULTLINE_AUTH_MODE=disabled (local dev, CI) treats every request as the user "local".
 """
 
+import hmac
 from typing import Annotated
 
 from fastapi import Cookie, Depends, Header, HTTPException, status
@@ -47,12 +48,21 @@ def login_allowed(settings: Settings, login: str) -> bool:
     return not allowed or login.lower() in allowed
 
 
+AUTOMATION_USER = User(login="chaos-lab", name="Chaos Lab")
+
+
 def current_user(
     settings: Annotated[Settings, Depends(get_settings)],
     faultline_session: Annotated[str | None, Cookie()] = None,
+    authorization: Annotated[str | None, Header()] = None,
 ) -> User:
     if settings.faultline_auth_mode == "disabled":
         return LOCAL_USER
+    token = settings.automation_token.get_secret_value()
+    if token and authorization and authorization.startswith("Bearer "):
+        if hmac.compare_digest(authorization.removeprefix("Bearer ").encode(), token.encode()):
+            return AUTOMATION_USER
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid token")
     user = decode_session(settings, faultline_session) if faultline_session else None
     if user is None or not login_allowed(settings, user.login):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in required")

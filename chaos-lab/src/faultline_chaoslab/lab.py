@@ -33,6 +33,25 @@ class LabConfig:
     detect_grace_s: int = 240  # after the fault ends, how long new incidents still count
     investigation_timeout_s: int = 300
     poll_s: float = 10.0
+    # compose: services on localhost ports; k8s: cluster DNS (run the lab in the cluster).
+    backend: str = "compose"
+    service_url_template: str = "http://localhost:{port}"
+    k8s_namespace: str = "target"
+    kubectl: str = "kubectl"
+
+    def service_url(self, service: str) -> str:
+        return self.service_url_template.format(service=service, port=PORTS[service])
+
+    @classmethod
+    def for_k8s(cls, **overrides: Any) -> "LabConfig":
+        base: dict[str, Any] = {
+            "backend": "k8s",
+            "faultline_url": "http://faultline-api.faultline.svc.cluster.local:8000",
+            "prometheus_url": "http://prometheus.observability.svc.cluster.local:9090",
+            "toxiproxy_url": "http://toxiproxy.target.svc.cluster.local:8474",
+            "service_url_template": "http://{service}.target.svc.cluster.local:{port}",
+        }
+        return cls(**(base | overrides))
 
 
 @dataclass
@@ -113,7 +132,7 @@ class Lab:
                 else:
                     body |= {"type": inj.fault, "params": inj.params}
                 resp = await self.http.post(
-                    f"http://localhost:{PORTS[inj.target]}/chaos/faults", json=body, headers=headers
+                    f"{c.service_url(inj.target)}/chaos/faults", json=body, headers=headers
                 )
                 resp.raise_for_status()
                 return str(resp.json()["id"])
@@ -132,6 +151,15 @@ class Lab:
             case "deploy":
                 await self.deploy(inj.target, inj.params["version"], inj.params["defect_rate"])
                 return None
+            case "chaos_mesh":
+                if inj.fault == "pod_kill":
+                    # container-kill keeps the pod, so its restart count rises like a crash loop.
+                    task = asyncio.create_task(self._kill_loop(inj))
+                    self._flappers[f"kill:{inj.target}"] = task
+                    return None
+                manifest = chaos_mesh_manifest(inj, self.cfg.k8s_namespace)
+                await self.kubectl("apply", "-f", "-", stdin=json.dumps(manifest))
+                return str(manifest["metadata"]["name"])
 
     async def stop(self, inj: Injection, handle: str | None) -> None:
         c = self.cfg
@@ -139,7 +167,7 @@ class Lab:
             case "chaos_api" | "worker_chaos_api":
                 if handle:
                     await self.http.delete(
-                        f"http://localhost:{PORTS[inj.target]}/chaos/faults/{handle}",
+                        f"{c.service_url(inj.target)}/chaos/faults/{handle}",
                         headers={"x-chaos-token": c.chaos_token},
                     )
             case "toxiproxy_disable":
@@ -156,6 +184,44 @@ class Lab:
             case "deploy":
                 # Roll forward to a fixed release, as a team would after a bad deploy.
                 await self.deploy(inj.target, self._next_version(), 0.0)
+            case "chaos_mesh":
+                task = self._flappers.pop(f"kill:{inj.target}", None)
+                if task:
+                    task.cancel()
+                await self.kubectl(
+                    "delete",
+                    "podchaos,networkchaos,stresschaos",
+                    "-n",
+                    c.k8s_namespace,
+                    "-l",
+                    f"faultline.dev/chaoslab-target={inj.target}",
+                    "--ignore-not-found",
+                )
+
+    async def kubectl(self, *args: str, stdin: str | None = None) -> str:
+        proc = await asyncio.create_subprocess_exec(
+            self.cfg.kubectl,
+            *args,
+            stdin=asyncio.subprocess.PIPE if stdin is not None else None,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+        out, _ = await proc.communicate(stdin.encode() if stdin is not None else None)
+        if proc.returncode != 0:
+            raise RuntimeError(f"kubectl {args[0]} failed: {out.decode()[-400:]}")
+        return out.decode()
+
+    async def _kill_loop(self, inj: Injection) -> None:
+        """Kill the target's container every interval_s for the fault's duration."""
+        n = 0
+        while True:
+            n += 1
+            manifest = chaos_mesh_manifest(inj, self.cfg.k8s_namespace, suffix=str(n))
+            try:
+                await self.kubectl("apply", "-f", "-", stdin=json.dumps(manifest))
+            except RuntimeError as exc:
+                log.warning("container kill %s: %s", inj.target, exc)
+            await asyncio.sleep(inj.params["interval_s"])
 
     async def _flap(self, proxy: str, down_share: float, period_s: float = 10.0) -> None:
         """Reset all connections for down_share of every period (e.g. 4 s of 10)."""
@@ -252,15 +318,27 @@ class Lab:
             task.cancel()
         self._flappers.clear()
         headers = {"x-chaos-token": self.cfg.chaos_token}
-        for port in PORTS.values():
+        for service in PORTS:
+            base = self.cfg.service_url(service)
             try:
-                resp = await self.http.get(f"http://localhost:{port}/chaos/faults", headers=headers)
+                resp = await self.http.get(f"{base}/chaos/faults", headers=headers)
                 for fault in resp.json() if resp.status_code == 200 else []:
-                    await self.http.delete(
-                        f"http://localhost:{port}/chaos/faults/{fault['id']}", headers=headers
-                    )
+                    await self.http.delete(f"{base}/chaos/faults/{fault['id']}", headers=headers)
             except (httpx.HTTPError, ValueError, KeyError, TypeError):
                 continue
+        if self.cfg.backend == "k8s":
+            try:
+                await self.kubectl(
+                    "delete",
+                    "podchaos,networkchaos,stresschaos",
+                    "-n",
+                    self.cfg.k8s_namespace,
+                    "-l",
+                    "faultline.dev/chaoslab=true",
+                    "--ignore-not-found",
+                )
+            except RuntimeError as exc:
+                log.warning("clearing Chaos Mesh resources: %s", exc)
         for proxy in ("inventory-cache", "payment-api"):
             try:
                 await self.http.delete(
@@ -453,3 +531,66 @@ def grouping_correct(scenario: Scenario, rec: RunRecord) -> bool:
         for f in o.matched_faults:
             per_fault[f] = per_fault.get(f, 0) + 1
     return all(per_fault.get(i.fault, 0) == 1 for i in scenario.injections)
+
+
+def chaos_mesh_manifest(inj: Injection, namespace: str, suffix: str = "") -> dict[str, Any]:
+    """The Chaos Mesh resource for a fault. Labelled so the lab can always clean up."""
+    name = f"chaoslab-{inj.fault.replace('_', '-')}-{inj.target}{'-' + suffix if suffix else ''}"[
+        :63
+    ]
+    meta = {
+        "name": name,
+        "namespace": namespace,
+        "labels": {"faultline.dev/chaoslab": "true", "faultline.dev/chaoslab-target": inj.target},
+    }
+    pods = {"namespaces": [namespace], "labelSelectors": {"app.kubernetes.io/name": inj.target}}
+    match inj.fault:
+        case "pod_kill":
+            return {
+                "apiVersion": "chaos-mesh.org/v1alpha1",
+                "kind": "PodChaos",
+                "metadata": meta,
+                "spec": {
+                    "action": "container-kill",
+                    "mode": "one",
+                    "selector": pods,
+                    "containerNames": [inj.target],
+                },
+            }
+        case "network_delay":
+            callers = {
+                "namespaces": [namespace],
+                "labelSelectors": {"app.kubernetes.io/name": "order-service"},
+            }
+            return {
+                "apiVersion": "chaos-mesh.org/v1alpha1",
+                "kind": "NetworkChaos",
+                "metadata": meta,
+                "spec": {
+                    "action": "delay",
+                    "mode": "all",
+                    "selector": callers,
+                    "direction": "to",
+                    "target": {"mode": "all", "selector": pods},
+                    "delay": {
+                        "latency": f"{inj.params['latency_ms']}ms",
+                        "jitter": f"{inj.params['jitter_ms']}ms",
+                    },
+                    "duration": f"{inj.duration_s}s",
+                },
+            }
+        case "cpu_stress":
+            return {
+                "apiVersion": "chaos-mesh.org/v1alpha1",
+                "kind": "StressChaos",
+                "metadata": meta,
+                "spec": {
+                    "mode": "one",
+                    "selector": pods,
+                    "stressors": {
+                        "cpu": {"workers": inj.params["workers"], "load": inj.params["load"]}
+                    },
+                    "duration": f"{inj.duration_s}s",
+                },
+            }
+    raise ValueError(f"{inj.fault} is not a Chaos Mesh fault")

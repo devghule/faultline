@@ -8,8 +8,9 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 Mechanism = Literal[
-    "chaos_api", "worker_chaos_api", "toxiproxy_disable", "toxiproxy_reset", "deploy"
+    "chaos_api", "worker_chaos_api", "toxiproxy_disable", "toxiproxy_reset", "deploy", "chaos_mesh"
 ]
+Backend = Literal["compose", "k8s"]
 
 PORTS = {
     "order-service": 8081,
@@ -40,6 +41,9 @@ class FaultSpec:
     categories: list[str]
     # Expected services for a target (default: the target itself).
     expected_for: dict[str, list[str]] = field(default_factory=dict)
+    # Where the fault can run. bad_deploy is compose-only: on Kubernetes, Argo CD would
+    # revert a manual patch (the canary rollback covers bad releases there).
+    backends: tuple[Backend, ...] = ("compose", "k8s")
 
     def sample(self, rng: random.Random, duration_s: int) -> Injection:
         target = rng.choice(self.targets)
@@ -81,6 +85,15 @@ def sample_params(fault: str, target: str, rng: random.Random) -> dict[str, Any]
             }
         case "cache_outage":
             return {}
+        case "pod_kill":
+            return {"interval_s": rng.choice([45, 60, 90])}
+        case "network_delay":
+            return {
+                "latency_ms": rng.randrange(400, 1500, 100),
+                "jitter_ms": rng.randrange(0, 200, 50),
+            }
+        case "cpu_stress":
+            return {"workers": rng.choice([2, 4]), "load": rng.choice([80, 100])}
     raise ValueError(f"unknown fault {fault}")
 
 
@@ -120,6 +133,7 @@ FAULTS: dict[str, FaultSpec] = {
             "deploy",
             ["payment-service", "inventory-service", "order-service"],
             ["bad_deploy", "application_errors"],
+            backends=("compose",),
         ),
         FaultSpec(
             "cache_outage",
@@ -142,6 +156,29 @@ FAULTS: dict[str, FaultSpec] = {
             ["network"],
             expected_for={"payment-api": ["order-service", "payment-service"]},
         ),
+        # Chaos Mesh (ADR 0010), Kubernetes only.
+        FaultSpec(
+            "pod_kill",
+            "chaos_mesh",
+            ["payment-service", "inventory-service", "order-service"],
+            ["crash_restart"],
+            backends=("k8s",),
+        ),
+        FaultSpec(
+            "network_delay",
+            "chaos_mesh",
+            ["payment-service"],
+            ["network", "upstream_dependency"],
+            expected_for={"payment-service": ["order-service", "payment-service"]},
+            backends=("k8s",),
+        ),
+        FaultSpec(
+            "cpu_stress",
+            "chaos_mesh",
+            ["payment-service", "inventory-service", "order-service"],
+            ["resource_exhaustion", "latency_regression"],
+            backends=("k8s",),
+        ),
     ]
 }
 
@@ -159,10 +196,12 @@ class Scenario:
     decoy_deploy: str | None = None
 
 
-def plan(count: int, seed: int, duration_s: int = 240) -> list[Scenario]:
-    """Balanced over the ten faults; ~15% hard cases (concurrent, decoy deploy, noise)."""
+def plan(
+    count: int, seed: int, duration_s: int = 240, backend: Backend = "compose"
+) -> list[Scenario]:
+    """Balanced over the backend's faults; ~15% hard cases (concurrent, decoy deploy, noise)."""
     rng = random.Random(seed)
-    names = sorted(FAULTS)
+    names = sorted(n for n, f in FAULTS.items() if backend in f.backends)
     out: list[Scenario] = []
     singles = seed  # rotate through the faults; seed offsets batches that run in parallel
     for i in range(count):
@@ -189,7 +228,7 @@ def plan(count: int, seed: int, duration_s: int = 240) -> list[Scenario]:
                 }
             )
             out.append(Scenario(sid, "concurrent", [a, b]))
-        elif roll < 0.15:
+        elif roll < 0.15 and backend == "compose":
             inj = FAULTS[rng.choice(["latency", "error_rate", "pool_exhaustion"])].sample(
                 rng, duration_s
             )

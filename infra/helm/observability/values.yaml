@@ -1,0 +1,30 @@
+# Cross-namespace hosts, aliased so observability/*.yml keep their compose hostnames.
+externalNames:
+  faultline-api: faultline-api.faultline.svc.cluster.local
+  rabbitmq: rabbitmq.target.svc.cluster.local
+
+# Pod restarts for the PodRestarting alert (ADR 0010), read-only and limited to these namespaces.
+kubeStateMetrics:
+  namespaces: [target]
+
+# Secret with GF_SECURITY_ADMIN_USER, GF_SECURITY_ADMIN_PASSWORD and
+# faultline-webhook-token (SOPS-provided). createSecret is for local clusters and CI.
+secretName: observability-secrets
+createSecret: false
+devSecrets:
+  GF_SECURITY_ADMIN_USER: admin
+  GF_SECURITY_ADMIN_PASSWORD: admin
+  faultline-webhook-token: local-dev-webhook-token
+
+retention: 7d
+storage:
+  prometheus: 8Gi
+  loki: 4Gi
+  tempo: 4Gi
+  grafana: 1Gi
+
+ingress:
+  enabled: false
+  host: grafana.example.duckdns.org
+  clusterIssuer: letsencrypt
+  className: traefik

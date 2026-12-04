@@ -248,6 +248,78 @@ jobs:
           docker compose -f infra/docker/compose.yaml down -v
           docker compose -f infra/docker/compose.observability.yaml down -v
 
+  k8s-deploy:
+    name: Kubernetes deploy test (k3d)
+    needs: [detect]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install k3d and kubeconform
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/k3d-io/k3d/v5.8.3/install.sh | TAG=v5.8.3 bash
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz \
+            | sudo tar xz -C /usr/local/bin kubeconform
+      - name: Lint and validate charts
+        run: |
+          for chart in observability target-system faultline; do
+            helm dependency build "infra/helm/$chart"
+            helm lint "infra/helm/$chart" --set createSecret=true --set ingress.enabled=true
+            helm template "$chart" "infra/helm/$chart" --set createSecret=true --set ingress.enabled=true \
+              | kubeconform -strict -summary -kubernetes-version 1.33.0
+          done
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --all-packages --frozen
+      - name: Install on k3d, smoke-test, and check a Chaos Mesh fault end to end
+        env:
+          CHAOS_MESH: "1"
+        run: bash scripts/ci/k8s-deploy-test.sh
+      - name: Cluster state on failure
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide || true
+          for ns in observability target faultline; do
+            for p in $(kubectl -n "$ns" get pods --no-headers | awk '$3 != "Running" && $3 != "Completed" {print $1}'); do
+              kubectl -n "$ns" describe pod "$p" | tail -25
+              kubectl -n "$ns" logs "$p" --all-containers --tail=60 || true
+            done
+          done
+
+  infra:
+    name: Infrastructure as code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.13.4
+      - name: Terraform fmt and validate
+        run: |
+          terraform fmt -check -recursive infra/terraform
+          for dir in infra/terraform/oci infra/terraform/state-bucket; do
+            terraform -chdir="$dir" init -backend=false -input=false >/dev/null
+            terraform -chdir="$dir" validate
+          done
+      - name: Install kubeconform
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz \
+            | sudo tar xz -C /usr/local/bin kubeconform
+      - name: Render charts with production values and check manifests
+        run: |
+          schemas=(-schema-location default
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json')
+          for pair in observability:observability target-system:target-system faultline:faultline chaos-lab:chaos-lab; do
+            chart="${pair%%:*}"
+            if grep -q dependencies "infra/helm/$chart/Chart.yaml"; then helm dependency build "infra/helm/$chart" >/dev/null; fi
+            helm template "$chart" "infra/helm/$chart" -f "infra/argocd/values/${pair##*:}.yaml" \
+              | kubeconform -strict -summary "${schemas[@]}"
+          done
+          kubeconform -strict -summary "${schemas[@]}" infra/argocd/root.yaml infra/argocd/apps infra/argocd/cluster
+      - name: Shell scripts
+        run: shellcheck -S warning scripts/cluster/*.sh scripts/ci/*.sh
+
   observability-config:
     name: Observability config (promtool, amtool, dashboards)
     runs-on: ubuntu-latest
@@ -286,6 +358,8 @@ jobs:
         obs-smoke,
         target-smoke,
         faultline-e2e,
+        k8s-deploy,
+        infra,
         observability-config,
       ]
     if: always()
