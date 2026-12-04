@@ -18,6 +18,7 @@ build → improve AI → improve cloud → deploy. Milestones M0–M6 in ROADMAP
 - Faultline core (ADR 0007): Alertmanager webhook (bearer token) → dedupe on (fingerprint, startsAt) → Procrastinate jobs; grouping = 10 min window + 1 hop in Tempo service graph; evidence snapshots (metrics, traces, logs, deploys) with stable ids; Postgres NOTIFY → SSE; GitHub OAuth session cookie
 - AI investigator (ADR 0008): `faultline_investigator` has no DB code; fixed LangGraph triage → read-only tools → hypothesize → verify; Gemini → Groq → OpenRouter fallback with per-run/day budgets, cache, OTel spans; record/replay cassettes for evals; similar incidents via 768-dim embeddings
 - Chaos Lab (ADR 0009): 10 faults (core 5 + bad_deploy, cache_outage, queue_backlog, memory_leak, network_loss via Toxiproxy); nightly captures → `benchmark-data` branch; rule-based baseline; gate = AI top-3 ≥ baseline and ≤5 pt regression, citations 100% valid
+- Cloud (ADR 0010): OCI Always Free A1 (4 OCPU/24 GB arm64) single-node k3s via Terraform (state in OCI Object Storage); multi-arch images on GHCR; Helm charts in infra/helm tested on k3d in CI; Argo CD app-of-apps + Argo Rollouts canaries; SOPS+age via KSOPS; Traefik + cert-manager + DuckDNS; Chaos Mesh faults
 - Frontend: React + Vite + TanStack Query (pnpm + Turborepo)
 - Chaos: own fault endpoints + Toxiproxy → Chaos Mesh (M5)
 - Infra: docker compose locally; k3s + Helm + Terraform on Oracle Cloud Always Free; Argo CD in M5
