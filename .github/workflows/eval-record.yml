@@ -30,8 +30,12 @@ jobs:
       - run: uv sync --all-packages --frozen
       - name: Fetch benchmark-data
         run: |
-          git fetch -q origin benchmark-data && git worktree add -q /tmp/bench FETCH_HEAD \
-            || { mkdir -p /tmp/bench; echo "no benchmark-data yet"; }
+          if git fetch -q origin benchmark-data; then
+            git worktree add -q /tmp/bench FETCH_HEAD
+          else
+            mkdir -p /tmp/bench
+            echo "no benchmark-data yet"
+          fi
           mkdir -p /tmp/bench/cassettes
       - name: Record
         env:
