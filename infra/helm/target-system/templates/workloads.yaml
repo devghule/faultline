@@ -1,0 +1,105 @@
+{{- $img := .Values.image -}}
+{{- $secret := .Values.secretName -}}
+{{- $common := dict
+  "OTEL_EXPORTER_OTLP_ENDPOINT" "http://otel-collector:4317"
+  "CHAOS_ENABLED" (toString .Values.chaos.enabled)
+  "SERVICE_NAMESPACE" "target"
+  "DEPLOYMENT_ENV" "development"
+  "LOG_LEVEL" "info" -}}
+{{- $dbUrl := printf "postgresql://target:$(DB_PASSWORD)@target-db:5432/%s" -}}
+{{- $node := dict "requests" .Values.resources.service.requests "limits" .Values.resources.service.limits -}}
+
+{{- include "lib.app" (dict "root" $ "name" "target-db" "app" (dict
+  "image" "postgres:17-alpine"
+  "args" (list "-c" "max_connections=200")
+  "ports" (list (dict "name" "postgres" "port" 5432))
+  "env" (dict "POSTGRES_USER" "target" "POSTGRES_DB" "target" "PGDATA" "/var/lib/postgresql/data/pgdata")
+  "secretEnv" (list $secret)
+  "command" (list "sh" "-c" "export POSTGRES_PASSWORD=$DB_PASSWORD; exec docker-entrypoint.sh postgres \"$@\"" "--")
+  "probe" (dict "exec" (list "pg_isready" "-U" "target" "-d" "target") "initialDelay" 20)
+  "volumes" (list (dict "name" "init" "configMap" "target-postgres-init" "mountPath" "/docker-entrypoint-initdb.d"))
+  "storage" (dict "size" .Values.storage.db "mountPath" "/var/lib/postgresql/data")
+  "resources" .Values.resources.db)) }}
+---
+{{ include "lib.app" (dict "root" $ "name" "target-redis" "app" (dict
+  "image" "redis:7.4-alpine"
+  "args" (list "redis-server" "--maxmemory" "128mb" "--maxmemory-policy" "allkeys-lru")
+  "ports" (list (dict "name" "redis" "port" 6379))
+  "probe" (dict "exec" (list "redis-cli" "ping")))) }}
+---
+{{ include "lib.app" (dict "root" $ "name" "rabbitmq" "app" (dict
+  "image" "rabbitmq:4.1-management-alpine"
+  "ports" (list (dict "name" "amqp" "port" 5672) (dict "name" "management" "port" 15672) (dict "name" "metrics" "port" 15692))
+  "env" (dict "RABBITMQ_NODENAME" "rabbit@localhost")
+  "probe" (dict "exec" (list "rabbitmq-diagnostics" "-q" "check_port_connectivity") "initialDelay" 60)
+  "storage" (dict "size" .Values.storage.rabbitmq "mountPath" "/var/lib/rabbitmq")
+  "resources" (dict "requests" (dict "cpu" "100m" "memory" "256Mi")))) }}
+---
+{{ include "lib.app" (dict "root" $ "name" "toxiproxy" "app" (dict
+  "image" "ghcr.io/shopify/toxiproxy:2.12.0"
+  "args" (list "-host=0.0.0.0" "-config=/config/toxiproxy.json")
+  "ports" (list (dict "name" "api" "port" 8474))
+  "serviceAliases" (list (dict "name" "inventory-cache" "port" 6379) (dict "name" "payment-api" "port" 8082))
+  "probe" (dict "exec" (list "/toxiproxy-cli" "list"))
+  "volumes" (list (dict "name" "config" "configMap" "toxiproxy-config" "mountPath" "/config")))) }}
+---
+{{ include "lib.app" (dict "root" $ "name" "payment-gateway-mock" "app" (dict
+  "image" (printf "%s/faultline-payment-gateway-mock:%s" $img.registry $img.tag)
+  "ports" (list (dict "name" "http" "port" 8085))
+  "env" (dict "PORT" 8085 "OTEL_SDK_DISABLED" "true" "CHAOS_ENABLED" (toString .Values.chaos.enabled)
+              "LOG_LEVEL" "warn" "GATEWAY_LATENCY_MS" .Values.gateway.latencyMs "GATEWAY_DECLINE_RATE" .Values.gateway.declineRate)
+  "secretEnv" (list $secret)
+  "probe" (dict "path" "/healthz" "port" 8085)
+  "resources" $node)) }}
+---
+{{ include "lib.app" (dict "root" $ "name" "payment-service" "app" (dict
+  "image" (printf "%s/faultline-payment-service:%s" $img.registry $img.tag)
+  "ports" (list (dict "name" "http" "port" 8082))
+  "env" (merge (dict "PORT" 8082 "SERVICE_VERSION" (index .Values.versions "payment-service")
+                     "RELEASE_DEFECT_RATE" (index .Values.defectRates "payment-service")
+                     "DATABASE_URL" (printf $dbUrl "payments") "GATEWAY_URL" "http://payment-gateway-mock:8085") $common)
+  "secretEnv" (list $secret)
+  "probe" (dict "path" "/healthz" "port" 8082)
+  "resources" $node)) }}
+---
+{{ include "lib.app" (dict "root" $ "name" "inventory-service" "app" (dict
+  "image" (printf "%s/faultline-inventory-service:%s" $img.registry $img.tag)
+  "ports" (list (dict "name" "http" "port" 8083))
+  "env" (merge (dict "PORT" 8083 "SERVICE_VERSION" (index .Values.versions "inventory-service")
+                     "RELEASE_DEFECT_RATE" (index .Values.defectRates "inventory-service")
+                     "DATABASE_URL" (printf $dbUrl "inventory") "REDIS_URL" "redis://inventory-cache:6379") $common)
+  "secretEnv" (list $secret)
+  "probe" (dict "path" "/healthz" "port" 8083)
+  "resources" $node)) }}
+---
+{{ include "lib.app" (dict "root" $ "name" "order-service" "app" (dict
+  "image" (printf "%s/faultline-order-service:%s" $img.registry $img.tag)
+  "ports" (list (dict "name" "http" "port" 8081))
+  "env" (merge (dict "PORT" 8081 "SERVICE_VERSION" (index .Values.versions "order-service")
+                     "RELEASE_DEFECT_RATE" (index .Values.defectRates "order-service")
+                     "DATABASE_URL" (printf $dbUrl "orders") "INVENTORY_URL" "http://inventory-service:8083"
+                     "PAYMENT_URL" "http://payment-api:8082" "RABBITMQ_URL" "amqp://guest:guest@rabbitmq:5672") $common)
+  "secretEnv" (list $secret)
+  "probe" (dict "path" "/healthz" "port" 8081)
+  "resources" $node)) }}
+---
+{{ include "lib.app" (dict "root" $ "name" "notification-worker" "app" (dict
+  "image" (printf "%s/faultline-notification-worker:%s" $img.registry $img.tag)
+  "ports" (list (dict "name" "http" "port" 8084))
+  "env" (dict "SERVICE_VERSION" (index .Values.versions "notification-worker") "OTEL_EXPORTER_OTLP_ENDPOINT" "http://otel-collector:4317"
+              "CHAOS_ENABLED" (toString .Values.chaos.enabled) "DEPLOYMENT_ENV" "development" "RABBITMQ_URL" "amqp://guest:guest@rabbitmq:5672/")
+  "secretEnv" (list $secret)
+  "probe" (dict "path" "/healthz" "port" 8084)
+  "resources" $node)) }}
+{{- if .Values.load.enabled }}
+---
+{{ include "lib.app" (dict "root" $ "name" "k6-load" "app" (dict
+  "image" "grafana/k6:1.0.0"
+  "args" (list "run" "--quiet" "--out" "experimental-opentelemetry" "/scripts/traffic.js")
+  "env" (dict "LOAD_SCALE" .Values.load.scale
+              "K6_OTEL_GRPC_EXPORTER_ENDPOINT" "otel-collector:4317" "K6_OTEL_GRPC_EXPORTER_INSECURE" "true"
+              "K6_OTEL_SERVICE_NAME" "k6-load" "K6_OTEL_METRIC_PREFIX" "k6_" "K6_OTEL_FLUSH_INTERVAL" "10s")
+  "volumes" (list (dict "name" "scripts" "configMap" "k6-scripts" "mountPath" "/scripts")))) }}
+{{- end }}
+---
+{{ include "lib.externalName" (dict "name" "otel-collector" "target" .Values.otelCollectorHost) }}

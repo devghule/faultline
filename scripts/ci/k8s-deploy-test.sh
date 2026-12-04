@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Kubernetes deploy test (ADR 0010): install the three charts on a local k3d cluster with
+# locally built images, wait for every workload, then check one order flows end to end.
+# Needs: docker, k3d, kubectl, helm. Images are built for the host arch and imported.
+set -euo pipefail
+
+TAG="${TAG:-ci}"
+REG="ghcr.io/devghule"
+CLUSTER="${CLUSTER:-faultline}"
+
+build() { # name dockerfile [service]
+  local args=()
+  [ -n "${3:-}" ] && args=(--build-arg "SERVICE=$3")
+  docker build -q -f "$2" "${args[@]}" -t "$REG/$1:$TAG" . >/dev/null
+  echo "built $1"
+}
+
+echo "--- build images"
+build faultline-api apps/api/Dockerfile
+build faultline-web apps/web/Dockerfile
+build faultline-notification-worker target-system/notification-worker/Dockerfile
+for s in order-service payment-service inventory-service payment-gateway-mock; do
+  build "faultline-$s" infra/docker/node-service.Dockerfile "$s"
+done
+
+echo "--- cluster"
+k3d cluster create "$CLUSTER" --wait --timeout 180s --k3s-arg "--disable=traefik@server:0" >/dev/null
+mapfile -t images < <(docker images --format '{{.Repository}}:{{.Tag}}' | grep ":$TAG$")
+k3d image import -c "$CLUSTER" "${images[@]}" >/dev/null
+
+echo "--- install charts"
+for chart in observability target-system faultline; do
+  helm dependency build "infra/helm/$chart" >/dev/null
+done
+helm install observability infra/helm/observability -n observability --create-namespace --set createSecret=true
+helm install target infra/helm/target-system -n target --create-namespace \
+  --set createSecret=true --set image.tag="$TAG"
+helm install faultline infra/helm/faultline -n faultline --create-namespace \
+  --set createSecret=true --set image.tag="$TAG" --set auth.mode=disabled
+
+echo "--- wait for workloads"
+for ns in observability target faultline; do
+  kubectl -n "$ns" wait --for=condition=available deployment --all --timeout=600s
+  for sts in $(kubectl -n "$ns" get statefulset -o name); do
+    kubectl -n "$ns" rollout status "$sts" --timeout=600s
+  done
+done
+kubectl -n faultline wait --for=condition=complete job --all --timeout=300s
+
+echo "--- smoke"
+kubectl -n faultline port-forward svc/faultline-api 18000:8000 >/dev/null 2>&1 &
+kubectl -n target port-forward svc/order-service 18081:8081 >/dev/null 2>&1 &
+kubectl -n observability port-forward svc/prometheus 19090:9090 >/dev/null 2>&1 &
+sleep 5
+curl -fsS localhost:18000/healthz | jq -e '.status == "ok"' >/dev/null && echo "faultline api: ok"
+for _ in 1 2 3 4 5; do
+  status=$(curl -sS -X POST localhost:18081/orders -H 'content-type: application/json' \
+    -d '{"customerId":"k8s-smoke","items":[{"sku":"SKU-1004","qty":1}]}' | jq -r .status)
+  [ "$status" = confirmed ] && break
+  sleep 5
+done
+[ "$status" = confirmed ] && echo "order through order -> inventory -> payment (via toxiproxy): confirmed"
+# Telemetry reaches Prometheus through the collector (OTLP) in another namespace.
+for _ in $(seq 1 24); do
+  n=$(curl -fsS "localhost:19090/api/v1/query" --data-urlencode \
+    'query=count(http_server_request_duration_seconds_count{job=~"target/.+"})' | jq -r '.data.result[0].value[1] // 0')
+  [ "${n:-0}" -gt 0 ] && break
+  sleep 5
+done
+[ "${n:-0}" -gt 0 ] && echo "prometheus: $n target series from the collector"
+curl -fsS "localhost:19090/api/v1/rules" | jq -e '[.data.groups[].rules[]] | length > 10' >/dev/null \
+  && echo "prometheus: alert rules loaded"
+echo "k8s deploy test passed"

@@ -1,0 +1,45 @@
+{{- /* Every config comes from observability/ in the repo (symlinked into files/), so
+compose and Kubernetes run exactly the same rules, collector pipeline and dashboards. */}}
+{{- $o := "files/observability" -}}
+{{- range $name, $path := dict
+  "otel-collector-config" "otel-collector/config.yaml"
+  "loki-config" "loki/config.yaml"
+  "tempo-config" "tempo/config.yaml"
+  "prometheus-config" "prometheus/prometheus.yml"
+  "alertmanager-config" "alertmanager/alertmanager.yml"
+  "grafana-datasources" "grafana/provisioning/datasources/datasources.yaml"
+  "grafana-dashboard-providers" "grafana/provisioning/dashboards/dashboards.yaml" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+data:
+  {{ base $path }}: |-
+{{ $.Files.Get (printf "%s/%s" $o $path) | indent 4 }}
+---
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-rules
+data:
+{{ (.Files.Glob (printf "%s/prometheus/rules/*.yml" $o)).AsConfig | indent 2 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+data:
+{{ (.Files.Glob (printf "%s/grafana/dashboards/*.json" $o)).AsConfig | indent 2 }}
+{{- if .Values.createSecret }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Values.secretName }}
+  annotations:
+    faultline.dev/dev-only: "true"
+type: Opaque
+stringData:
+  {{- toYaml .Values.devSecrets | nindent 2 }}
+{{- end }}

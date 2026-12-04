@@ -248,6 +248,39 @@ jobs:
           docker compose -f infra/docker/compose.yaml down -v
           docker compose -f infra/docker/compose.observability.yaml down -v
 
+  k8s-deploy:
+    name: Kubernetes deploy test (k3d)
+    needs: [detect]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install k3d and kubeconform
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/k3d-io/k3d/v5.8.3/install.sh | TAG=v5.8.3 bash
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.7.0/kubeconform-linux-amd64.tar.gz \
+            | sudo tar xz -C /usr/local/bin kubeconform
+      - name: Lint and validate charts
+        run: |
+          for chart in observability target-system faultline; do
+            helm dependency build "infra/helm/$chart"
+            helm lint "infra/helm/$chart" --set createSecret=true --set ingress.enabled=true
+            helm template "$chart" "infra/helm/$chart" --set createSecret=true --set ingress.enabled=true \
+              | kubeconform -strict -summary -kubernetes-version 1.33.0
+          done
+      - name: Install on k3d and smoke-test
+        run: bash scripts/ci/k8s-deploy-test.sh
+      - name: Cluster state on failure
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide || true
+          for ns in observability target faultline; do
+            for p in $(kubectl -n "$ns" get pods --no-headers | awk '$3 != "Running" && $3 != "Completed" {print $1}'); do
+              kubectl -n "$ns" describe pod "$p" | tail -25
+              kubectl -n "$ns" logs "$p" --all-containers --tail=60 || true
+            done
+          done
+
   observability-config:
     name: Observability config (promtool, amtool, dashboards)
     runs-on: ubuntu-latest
@@ -286,6 +319,7 @@ jobs:
         obs-smoke,
         target-smoke,
         faultline-e2e,
+        k8s-deploy,
         observability-config,
       ]
     if: always()
