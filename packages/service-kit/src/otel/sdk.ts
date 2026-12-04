@@ -1,3 +1,4 @@
+import { metrics } from "@opentelemetry/api";
 import { readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
@@ -93,6 +94,14 @@ export function startTelemetry(options: TelemetryOptions = telemetryOptionsFromE
   });
 
   sdk.start();
+
+  // Resident memory, so leaks and memory pressure are visible (process.memory.rss).
+  metrics
+    .getMeter("service-kit")
+    .createObservableGauge("process.memory.rss", { unit: "By", description: "Resident set size" })
+    .addCallback((result) => {
+      result.observe(process.memoryUsage().rss);
+    });
 
   const shutdown = (): void => {
     sdk.shutdown().catch(() => undefined);

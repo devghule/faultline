@@ -31,6 +31,7 @@ import { type Observable, throwError } from "rxjs";
 
 import { logger } from "../logger.js";
 import { LockContention, PoolHog } from "./db-faults.js";
+import { MemoryHog } from "./resource-faults.js";
 import {
   type ActiveFault,
   activateFaultSchema,
@@ -70,7 +71,7 @@ export class ChaosTokenGuard implements CanActivate {
 /** Starts and stops the DB-side faults as faults are added and removed. */
 @Injectable()
 export class FaultRunner implements OnModuleDestroy {
-  private readonly running = new Map<string, LockContention | PoolHog>();
+  private readonly running = new Map<string, LockContention | PoolHog | MemoryHog>();
 
   constructor(
     readonly registry: FaultRegistry,
@@ -112,11 +113,11 @@ export class FaultRunner implements OnModuleDestroy {
 
   private start(fault: ActiveFault): void {
     const db = this.options.db;
-    if (!db) return;
-    let runner: LockContention | PoolHog | undefined;
-    if (fault.type === "slow_query")
+    let runner: LockContention | PoolHog | MemoryHog | undefined;
+    if (fault.type === "memory_leak") runner = new MemoryHog(fault as ActiveFault<"memory_leak">);
+    if (db && fault.type === "slow_query")
       runner = new LockContention(db.connectionString, fault as ActiveFault<"slow_query">);
-    if (fault.type === "pool_exhaustion")
+    if (db && fault.type === "pool_exhaustion")
       runner = new PoolHog(db.pool, fault as ActiveFault<"pool_exhaustion">);
     if (!runner) return;
     runner.start();

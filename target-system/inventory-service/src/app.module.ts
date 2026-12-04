@@ -24,7 +24,7 @@ export const MIGRATIONS_DIR = fileURLToPath(new URL("../migrations", import.meta
     ChaosModule.register({
       inject: [PG_POOL, CONFIG],
       useFactory: (pool: pg.Pool, config: Config) => ({
-        supported: ["latency", "error_rate", "slow_query", "pool_exhaustion"],
+        supported: ["latency", "error_rate", "slow_query", "pool_exhaustion", "memory_leak"],
         db: { pool, connectionString: config.DATABASE_URL, lockableTables: ["items"] },
       }),
     }),

@@ -20,7 +20,9 @@ export const MIGRATIONS_DIR = fileURLToPath(new URL("../migrations", import.meta
 
 @Module({
   imports: [
-    ChaosModule.register({ useFactory: () => ({ supported: ["latency", "error_rate"] }) }),
+    ChaosModule.register({
+      useFactory: () => ({ supported: ["latency", "error_rate", "memory_leak"] }),
+    }),
     InfraModule,
     // Readiness depends on Postgres only. If RabbitMQ is down, orders still succeed and events
     // wait in the outbox (visible as outbox.backlog), which is exactly the degraded mode we want.

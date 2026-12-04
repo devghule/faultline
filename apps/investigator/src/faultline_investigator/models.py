@@ -54,6 +54,10 @@ class Category(StrEnum):
     UPSTREAM_DEPENDENCY = "upstream_dependency"
     BAD_DEPLOY = "bad_deploy"
     CAPACITY = "capacity"
+    CACHE_FAILURE = "cache_failure"
+    QUEUE_BACKLOG = "queue_backlog"
+    RESOURCE_EXHAUSTION = "resource_exhaustion"
+    NETWORK = "network"
     OTHER = "other"
 
 
