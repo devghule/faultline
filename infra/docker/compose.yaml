@@ -67,6 +67,19 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  # Procrastinate worker: grouping, evidence and auto-resolve jobs.
+  faultline-worker:
+    build: *api-build
+    environment: *faultline-env
+    command: ["procrastinate", "--app=faultline_api.jobs.app", "worker"]
+    networks: [default, faultline-net]
+    depends_on:
+      faultline-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
 volumes:
   faultline-db-data:
 
