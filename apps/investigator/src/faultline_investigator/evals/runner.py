@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from faultline_investigator.evals.golden import Golden
 from faultline_investigator.graph import Investigator
@@ -81,39 +82,118 @@ async def run_golden(golden: Golden, providers: list[Provider]) -> Score:
     return score(golden, result, known)
 
 
+def score_baseline(golden: Golden) -> Score:
+    from faultline_investigator.evals.baseline import rank
+    from faultline_investigator.models import InvestigationResult
+
+    hyps = rank(golden.context)
+    result = InvestigationResult(status="succeeded" if hyps else "failed", hypotheses=hyps)
+    known = {e.id for e in golden.context.evidence}
+    return score(golden, result, known)
+
+
+@dataclass
+class Row:
+    golden: str
+    fault: str
+    source: str
+    baseline: Score
+    ai: Score | None = None
+
+
 @dataclass
 class Report:
-    scores: list[Score] = field(default_factory=list)
-    skipped: list[str] = field(default_factory=list)
+    rows: list[Row] = field(default_factory=list)
 
-    def rate(self, attr: str) -> float:
-        return sum(getattr(s, attr) for s in self.scores) / len(self.scores) if self.scores else 0.0
+    def scored(self) -> list[Row]:
+        return [r for r in self.rows if r.ai is not None]
+
+    @staticmethod
+    def _rate(scores: list[Score], attr: str) -> float:
+        return sum(getattr(s, attr) for s in scores) / len(scores) if scores else 0.0
+
+    def summary(self) -> dict[str, Any]:
+        ai_rows = self.scored()
+        ai = [r.ai for r in ai_rows if r.ai is not None]
+        base_all = [r.baseline for r in self.rows]
+        base_same = [r.baseline for r in ai_rows]
+        return {
+            "goldens": len(self.rows),
+            "ai_scored": len(ai),
+            "baseline": {
+                "top1": self._rate(base_all, "top1"),
+                "top3": self._rate(base_all, "top3"),
+            },
+            "baseline_on_ai_subset": {
+                "top1": self._rate(base_same, "top1"),
+                "top3": self._rate(base_same, "top3"),
+            },
+            "ai": None
+            if not ai
+            else {
+                "top1": self._rate(ai, "top1"),
+                "top3": self._rate(ai, "top3"),
+                "citations_valid": self._rate(ai, "citations_valid"),
+                "decoys_blamed": sum(s.forbidden_blamed for s in ai),
+                "avg_llm_calls": sum(s.llm_calls for s in ai) / len(ai),
+                "avg_tokens": sum(s.tokens for s in ai) / len(ai),
+            },
+            "per_fault": self.per_fault(),
+        }
+
+    def per_fault(self) -> dict[str, dict[str, float | int | None]]:
+        out: dict[str, dict[str, float | int | None]] = {}
+        for fault in sorted({r.fault for r in self.rows}):
+            rows = [r for r in self.rows if r.fault == fault]
+            ai = [r.ai for r in rows if r.ai is not None]
+            out[fault] = {
+                "n": len(rows),
+                "baseline_top1": self._rate([r.baseline for r in rows], "top1"),
+                "baseline_top3": self._rate([r.baseline for r in rows], "top3"),
+                "ai_n": len(ai),
+                "ai_top1": self._rate(ai, "top1") if ai else None,
+                "ai_top3": self._rate(ai, "top3") if ai else None,
+            }
+        return out
 
     def markdown(self, mode: str) -> str:
+        sm = self.summary()
+        base = sm["baseline"]
         lines = [
             f"### Investigator eval ({mode})",
             "",
-            f"Goldens scored: {len(self.scores)}; skipped (no cassette): {len(self.skipped)}",
+            f"Goldens: {sm['goldens']}; AI scored (recorded cassettes): {sm['ai_scored']}",
             "",
+            f"- **Baseline (rules, all goldens):** top-1 {base['top1']:.0%},"
+            f" top-3 {base['top3']:.0%}",
         ]
-        if self.scores:
+        ai = sm["ai"]
+        if isinstance(ai, dict):
+            same = sm["baseline_on_ai_subset"]
             lines += [
-                f"- **Top-1 hit rate:** {self.rate('top1'):.0%}",
-                f"- **Top-3 hit rate:** {self.rate('top3'):.0%}",
-                f"- **Citations valid:** {self.rate('citations_valid'):.0%}",
-                f"- **Blamed an injected decoy:** {sum(s.forbidden_blamed for s in self.scores)}",
-                "",
-                "| Golden | Fault | Status | Top-1 | Top-3 | Top hypothesis | Calls | Tokens |",
-                "|---|---|---|---|---|---|---|---|",
+                f"- **AI:** top-1 {ai['top1']:.0%}, top-3 {ai['top3']:.0%} "
+                f"(baseline on the same goldens: {same['top1']:.0%} / {same['top3']:.0%})",
+                f"- **Citations valid:** {ai['citations_valid']:.0%};"
+                f" decoys blamed: {ai['decoys_blamed']}",
+                f"- **Cost:** {ai['avg_llm_calls']:.1f} LLM calls,"
+                f" {ai['avg_tokens']:.0f} tokens per incident",
             ]
-            for s in self.scores:
-                lines.append(
-                    f"| {s.golden} | {s.fault} | {s.status} | {'✅' if s.top1 else '❌'} | "
-                    f"{'✅' if s.top3 else '❌'} | {s.top_hypothesis or s.error or '-'} | "
-                    f"{s.llm_calls} | {s.tokens} |"
-                )
-        if self.skipped:
-            lines += ["", "Not recorded yet: " + ", ".join(self.skipped)]
+        else:
+            lines.append("- **AI:** pending (no recorded cassettes; see issue #70)")
+        lines += [
+            "",
+            "| Fault | Goldens | Baseline top-1 | Baseline top-3 | AI top-1 | AI top-3 |",
+            "|---|---|---|---|---|---|",
+        ]
+        for fault, f in self.per_fault().items():
+
+            def pct(v: float | int | None) -> str:
+                return "-" if v is None else f"{v:.0%}"
+
+            lines.append(
+                f"| {fault} | {f['n']} | {pct(f['baseline_top1'])} | {pct(f['baseline_top3'])} | "
+                f"{pct(f['ai_top1'])} | {pct(f['ai_top3'])} |"
+            )
         return "\n".join(lines) + "\n"
 
 

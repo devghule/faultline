@@ -69,6 +69,16 @@ def _cmd_run(args: argparse.Namespace) -> int:
     return asyncio.run(_run(args, out, Path(args.repo_root).resolve()))
 
 
+def _cmd_report(args: argparse.Namespace) -> int:
+    from faultline_chaoslab.report import load_runs, write_report
+
+    runs = load_runs(Path(args.runs))
+    evals = json.loads(Path(args.eval_results).read_text()) if args.eval_results else None
+    path = write_report(runs, evals, Path(args.out))
+    print(f"wrote {path} from {len(runs)} runs")
+    return 0
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     parser = argparse.ArgumentParser(prog="chaoslab")
@@ -84,8 +94,13 @@ def main() -> None:
             p.add_argument(
                 "--max-minutes", type=int, default=330, help="stop starting new runs after this"
             )
+    rp = sub.add_parser("report")
+    rp.add_argument("--runs", required=True, help="directory of runs/*.jsonl (benchmark-data)")
+    rp.add_argument("--eval-results", help="summary JSON from faultline-eval --results-out")
+    rp.add_argument("--out", default="docs/evals")
     args = parser.parse_args()
-    sys.exit(_cmd_plan(args) if args.cmd == "plan" else _cmd_run(args))
+    commands = {"plan": _cmd_plan, "run": _cmd_run, "report": _cmd_report}
+    sys.exit(commands[args.cmd](args))
 
 
 if __name__ == "__main__":

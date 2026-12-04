@@ -3,8 +3,10 @@ import re
 from collections.abc import Callable
 from pathlib import Path
 
+from faultline_investigator.evals.baseline import rank
+from faultline_investigator.evals.cli import gate
 from faultline_investigator.evals.golden import Golden, load_goldens
-from faultline_investigator.evals.runner import Report, run_golden
+from faultline_investigator.evals.runner import Report, Row, run_golden, score_baseline
 from faultline_investigator.llm import LLMRequest
 from faultline_investigator.llm.cassette import Cassette, RecordingProvider, ReplayProvider
 from faultline_investigator.llm.fake import FakeProvider
@@ -71,14 +73,54 @@ def test_all_goldens_are_valid_and_cover_the_core_faults() -> None:
 
 
 async def test_harness_scores_right_and_wrong_answers() -> None:
-    report_ok, report_bad = Report(), Report()
+    good, bad = Report(), Report()
     for g in load_goldens(GOLDENS):
-        report_ok.scores.append(await run_golden(g, [FakeProvider(scripted(g, correct=True))]))
-        report_bad.scores.append(await run_golden(g, [FakeProvider(scripted(g, correct=False))]))
-    assert report_ok.rate("top1") == 1.0
-    assert report_ok.rate("citations_valid") == 1.0
-    assert report_bad.rate("top3") == 0.0
-    assert "Top-1 hit rate:** 100%" in report_ok.markdown("test")
+        base = score_baseline(g)
+        good.rows.append(
+            Row(
+                g.name,
+                g.fault,
+                g.source,
+                base,
+                await run_golden(g, [FakeProvider(scripted(g, correct=True))]),
+            )
+        )
+        bad.rows.append(
+            Row(
+                g.name,
+                g.fault,
+                g.source,
+                base,
+                await run_golden(g, [FakeProvider(scripted(g, correct=False))]),
+            )
+        )
+    assert good.summary()["ai"]["top1"] == 1.0
+    assert good.summary()["ai"]["citations_valid"] == 1.0
+    assert bad.summary()["ai"]["top3"] == 0.0
+    assert "AI:** top-1 100%" in good.markdown("test")
+    assert gate(good.summary(), None) == []
+    failures = gate(bad.summary(), None)
+    assert any("below the baseline" in f for f in failures)
+    prev = {"ai": {"top3": 1.0}}
+    worse = good.summary() | {"ai": good.summary()["ai"] | {"top3": 0.9}}
+    assert any("dropped" in f for f in gate(worse, prev))
+
+
+def test_gate_is_open_while_ai_is_pending() -> None:
+    report = Report()
+    for g in load_goldens(GOLDENS):
+        report.rows.append(Row(g.name, g.fault, g.source, score_baseline(g)))
+    assert report.summary()["ai"] is None
+    assert gate(report.summary(), {"ai": {"top3": 1.0}}) == []
+    assert "pending" in report.markdown("replay")
+
+
+def test_baseline_uses_specific_alerts_and_deploys() -> None:
+    goldens = {g.name: g for g in load_goldens(GOLDENS)}
+    pool = rank(goldens["pool-exhaustion-payment"].context)[0]
+    assert (pool.service, pool.category.value) == ("payment-service", "connection_pool_exhaustion")
+    deploy = rank(goldens["bad-deploy-payment"].context)[0]
+    assert deploy.category.value == "bad_deploy"
 
 
 async def test_record_then_replay_gives_identical_scores(tmp_path: Path) -> None:
