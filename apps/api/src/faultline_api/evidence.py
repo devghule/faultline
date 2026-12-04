@@ -90,7 +90,17 @@ METRICS: tuple[MetricSpec, ...] = (
         "calls/s",
         floor=0.1,
     ),
+    MetricSpec(
+        "db_pool_usage",
+        "DB connection pool usage",
+        'sum(db_client_connection_count{job="target/{svc}",db_client_connection_state="used"})'
+        ' / sum(db_client_connection_max{job="target/{svc}"})',
+        "ratio",
+        floor=0.8,
+        change_ratio=1.5,
+    ),
 )
+DEFAULT_METRICS = frozenset(m.key for m in METRICS if m.key != "db_pool_usage")
 
 
 @dataclass
@@ -162,11 +172,16 @@ class EvidenceCollector:
         return out
 
     async def _metrics(
-        self, services: list[str], start: datetime, end: datetime, out: Collected
+        self,
+        services: list[str],
+        start: datetime,
+        end: datetime,
+        out: Collected,
+        only: frozenset[str] = DEFAULT_METRICS,
     ) -> None:
         split_at = (end - RECENT).timestamp()
         for svc in services:
-            for spec in METRICS:
+            for spec in (m for m in METRICS if m.key in only):
                 query = spec.query.replace("{svc}", svc)
                 resp = await self.http.get(
                     f"{self.s.prometheus_url}/api/v1/query_range",
@@ -230,10 +245,17 @@ class EvidenceCollector:
                 )
 
     async def _traces(
-        self, services: list[str], start: datetime, end: datetime, out: Collected
+        self,
+        services: list[str],
+        start: datetime,
+        end: datetime,
+        out: Collected,
+        only: str | None = None,
     ) -> None:
         for svc in services:
             for label, cond in (("error", "status = error"), ("slow", "duration > 500ms")):
+                if only is not None and label != only:
+                    continue
                 q = f'{{ resource.service.name = "{svc}" && {cond} }}'
                 resp = await self.http.get(
                     f"{self.s.tempo_url}/api/search",
@@ -310,6 +332,50 @@ class EvidenceCollector:
                     "dedupe_key": f"logs:{svc}",
                 }
             )
+
+    async def _dependency_calls(
+        self, svc: str, start: datetime, end: datetime, out: Collected
+    ) -> None:
+        """Outgoing calls of one service, per dependency: rate, failure ratio and p95."""
+        sel = f'job="target/{svc}"'
+        count = f"rate(http_client_request_duration_seconds_count{{{sel}}}[5m])"
+        failures = f"rate(http_client_request_failures_total{{{sel}}}[5m])"
+        buckets = f"rate(http_client_request_duration_seconds_bucket{{{sel}}}[5m])"
+        queries = {
+            "rps": f"sum by (server_address) ({count})",
+            "fail_ratio": f"sum by (server_address) ({failures})"
+            f" / sum by (server_address) ({count})",
+            "p95_s": f"histogram_quantile(0.95, sum by (server_address, le) ({buckets}))",
+        }
+        rows: dict[str, dict[str, Any]] = {}
+        for name, q in queries.items():
+            resp = await self.http.get(
+                f"{self.s.prometheus_url}/api/v1/query",
+                params={"query": q, "time": end.timestamp()},
+            )
+            resp.raise_for_status()
+            for r in resp.json()["data"]["result"]:
+                server = str(r["metric"].get("server_address", "?"))[:100]
+                value = r["value"][1]
+                if value not in ("NaN", "+Inf", "-Inf"):
+                    rows.setdefault(server, {"server": server})[name] = round(float(value), 4)
+        if not rows:
+            return
+        out.evidence.append(
+            {
+                "kind": EvidenceKind.METRIC_WINDOW,
+                "service": svc,
+                "title": f"{svc}: calls to its dependencies",
+                "source": "prometheus",
+                "query": "\n".join(queries.values()),
+                "data": {
+                    "summary": {"unit": "table"},
+                    "rows": sorted(rows.values(), key=lambda x: x["server"]),
+                },
+                "link": _explore(self.s, "prometheus", {"expr": queries["fail_ratio"]}, start, end),
+                "dedupe_key": f"deps:{svc}",
+            }
+        )
 
     async def _deploys(
         self, services: list[str], start: datetime, end: datetime, out: Collected
