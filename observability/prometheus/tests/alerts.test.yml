@@ -138,18 +138,28 @@ tests:
         alertname: CacheUnavailable
         exp_alerts: []
 
-  # RSS grows 4 MiB/s (120 MiB per 30 s step) -> MemoryGrowing
+  # RSS grows 2 MiB/s (60 MiB per 30 s step) -> MemoryGrowing
   - interval: 30s
     input_series:
       - series: 'process_memory_rss_bytes{job="target/payment-service"}'
-        values: "100000000+125829120x20"
+        values: "100000000+62914560x20"
     alert_rule_test:
       - eval_time: 9m
         alertname: MemoryGrowing
         exp_alerts:
           - exp_labels: { severity: warning, job: target/payment-service }
             exp_annotations:
-              summary: "target/payment-service: resident memory is growing or above 512 MiB"
+              summary: "target/payment-service: resident memory keeps growing"
+
+  # leak stopped: high but flat RSS (1 GB) -> resolves
+  - interval: 30s
+    input_series:
+      - series: 'process_memory_rss_bytes{job="target/inventory-service"}'
+        values: "100000000+62914560x16 1100000000x30"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: MemoryGrowing
+        exp_alerts: []
 
   # flat 150 MB -> no alert
   - interval: 30s

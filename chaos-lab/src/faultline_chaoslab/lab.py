@@ -184,15 +184,48 @@ class Lab:
         resp.raise_for_status()
         return [i for i in resp.json()["items"] if datetime.fromisoformat(i["opened_at"]) >= t0]
 
-    async def wait_quiet(self) -> None:
-        deadline = time.monotonic() + self.cfg.quiet_timeout_s
+    async def _quiet_within(self, seconds: float) -> bool:
+        deadline = time.monotonic() + seconds
         while time.monotonic() < deadline:
             alerts, incidents = await self.firing_alerts(), await self.open_incidents()
             if not alerts and not incidents:
-                return
+                return True
             log.info("waiting for quiet: alerts=%s open incidents=%d", alerts, len(incidents))
             await asyncio.sleep(self.cfg.poll_s * 3)
-        raise TimeoutError("system did not become quiet")
+        return False
+
+    async def wait_quiet(self) -> None:
+        """Quiet = no firing alerts and no open incidents. If that does not happen, clear
+        everything the lab controls and wait once more before giving up on this scenario."""
+        if await self._quiet_within(self.cfg.quiet_timeout_s):
+            return
+        log.warning("not quiet after %ss: clearing all faults", self.cfg.quiet_timeout_s)
+        await self.clear_all()
+        if not await self._quiet_within(self.cfg.quiet_timeout_s / 2):
+            raise TimeoutError("system did not become quiet")
+
+    async def clear_all(self) -> None:
+        """Best-effort reset of every fault the lab can inject."""
+        headers = {"x-chaos-token": self.cfg.chaos_token}
+        for port in PORTS.values():
+            try:
+                resp = await self.http.get(f"http://localhost:{port}/chaos/faults", headers=headers)
+                for fault in resp.json() if resp.status_code == 200 else []:
+                    await self.http.delete(
+                        f"http://localhost:{port}/chaos/faults/{fault['id']}", headers=headers
+                    )
+            except (httpx.HTTPError, ValueError, KeyError, TypeError):
+                continue
+        for proxy in ("inventory-cache", "payment-api"):
+            try:
+                await self.http.delete(
+                    f"{self.cfg.toxiproxy_url}/proxies/{proxy}/toxics/chaoslab-reset"
+                )
+                await self.http.post(
+                    f"{self.cfg.toxiproxy_url}/proxies/{proxy}", json={"enabled": True}
+                )
+            except httpx.HTTPError:
+                continue
 
     async def wait_investigation(self, incident_id: str) -> dict[str, Any] | None:
         deadline = time.monotonic() + self.cfg.investigation_timeout_s

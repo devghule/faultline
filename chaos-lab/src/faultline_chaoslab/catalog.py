@@ -68,7 +68,8 @@ def sample_params(fault: str, target: str, rng: random.Random) -> dict[str, Any]
         case "upstream_timeout":
             return {"ms": rng.choice([10_000, 20_000, 30_000])}
         case "memory_leak":
-            return {"mb_per_s": rng.randint(3, 8), "max_mb": 450}
+            # Slow and steady, like a real leak: a sustained trend over the whole fault.
+            return {"mb_per_s": rng.randint(2, 4), "max_mb": 1000}
         case "queue_backlog":
             return {"ms": rng.randrange(15_000, 26_000, 1_000)}
         case "network_loss":

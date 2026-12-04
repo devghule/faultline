@@ -79,26 +79,35 @@ jobs:
       - uses: actions/download-artifact@v5
         with:
           pattern: chaos-lab-batch-*
-          path: artifacts
+          path: ${{ runner.temp }}/artifacts
       - name: Push captures to benchmark-data
+        env:
+          ARTIFACTS: ${{ runner.temp }}/artifacts
+          DATA: ${{ runner.temp }}/benchmark-data
         run: |
           stamp="$(date -u +%Y%m%d)-${{ github.run_id }}"
-          git config user.name "faultline-chaos-lab"
-          git config user.email "chaos-lab@users.noreply.github.com"
-          if git ls-remote --exit-code --heads origin benchmark-data >/dev/null; then
-            git checkout -q benchmark-data
+          git config --global user.name "faultline-chaos-lab"
+          git config --global user.email "chaos-lab@users.noreply.github.com"
+          # A separate worktree, so nothing from main's checkout can collide.
+          if git fetch -q origin benchmark-data; then
+            git worktree add -q "$DATA" FETCH_HEAD
           else
-            git checkout -q --orphan benchmark-data && git rm -rq . && \
-              printf '# benchmark-data\n\nChaos Lab captures (ADR 0009). Written by the chaos-lab workflow.\n' > README.md
+            git worktree add -q --orphan -b benchmark-data "$DATA"
+            printf '# benchmark-data\n\nChaos Lab captures (ADR 0009), written by the chaos-lab workflow.\n' >"$DATA/README.md"
           fi
-          mkdir -p goldens runs
+          mkdir -p "$DATA/goldens" "$DATA/runs"
           shopt -s nullglob
-          for dir in artifacts/chaos-lab-batch-*/batch-*; do
+          for dir in "$ARTIFACTS"/chaos-lab-batch-*/batch-*; do
             batch="$(basename "$dir")"
-            cp "$dir"/goldens/*.json goldens/ 2>/dev/null || true
-            [ -f "$dir/runs.jsonl" ] && cp "$dir/runs.jsonl" "runs/$stamp-$batch.jsonl"
+            for g in "$dir"/goldens/*.json; do cp "$g" "$DATA/goldens/"; done
+            if [ -f "$dir/runs.jsonl" ]; then cp "$dir/runs.jsonl" "$DATA/runs/$stamp-$batch.jsonl"; fi
+            if [ -f "$dir/skipped.jsonl" ]; then cp "$dir/skipped.jsonl" "$DATA/runs/$stamp-$batch.skipped.jsonl"; fi
           done
+          cd "$DATA"
           git add -A
-          if git diff --cached --quiet; then echo "nothing captured"; exit 0; fi
-          git commit -qm "chaos-lab: captures $stamp ($(find goldens -name "*.json" | wc -l) goldens total)"
-          git push -q origin benchmark-data
+          if git diff --cached --quiet; then
+            echo "nothing captured"
+            exit 0
+          fi
+          git commit -qm "chaos-lab: captures $stamp ($(find goldens -name '*.json' | wc -l) goldens total)"
+          git push -q origin HEAD:benchmark-data
