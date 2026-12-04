@@ -414,3 +414,76 @@ async def run_investigation(
     async with sessions() as s, s.begin():
         await update_embedding(settings, http, s, incident_id)
     return result
+
+
+# --- Benchmark snapshots (ADR 0009) -------------------------------------------------
+
+TOOL_MENU: list[tuple[str, str | None]] = [
+    ("metric_window", "error_ratio"),
+    ("metric_window", "latency_p95"),
+    ("metric_window", "throughput"),
+    ("metric_window", "db_latency_p95"),
+    ("metric_window", "upstream_failures"),
+    ("metric_window", "db_pool_usage"),
+    ("error_logs", None),
+    ("error_traces", None),
+    ("slow_traces", None),
+    ("deploys", None),
+    ("dependency_calls", None),
+]
+# Evidence that only exists because a tool asked for it; the base context omits it so the
+# frozen incident looks like what the investigator first sees.
+TOOL_ONLY_PREFIXES = ("deps:",)
+TOOL_ONLY_SUFFIXES = (":db_pool_usage",)
+
+
+async def benchmark_snapshot(
+    settings: Settings,
+    sessions: async_sessionmaker[AsyncSession],
+    incident_id: uuid.UUID,
+    graph: ServiceGraph,
+    http: httpx.AsyncClient,
+) -> dict[str, Any]:
+    """Freeze an incident for replay: its context plus the answer to every tool query
+    the investigator could ask, so a replayed run never needs the live stack."""
+    async with sessions() as s:
+        incident = await s.get_one(Incident, incident_id)
+        allowed = build_allowed(incident, graph)
+    runner = ApiToolRunner(settings, http, sessions, incident_id)
+    tool_results: list[dict[str, Any]] = []
+    for service in allowed:
+        for tool, metric in TOOL_MENU:
+            query = ToolQuery(tool=tool, service=service, metric=metric)
+            try:
+                items = await runner.run(query)
+            except (httpx.HTTPError, ValueError, KeyError) as exc:
+                log.warning("snapshot tool %s/%s failed: %s", tool, service, exc)
+                items = []
+            tool_results.append(
+                {"query": query.model_dump(), "evidence": [i.model_dump() for i in items]}
+            )
+    async with sessions() as s:
+        incident = await s.get_one(Incident, incident_id)
+        ctx = await build_context(s, incident, graph)
+        dedupe = dict(
+            (
+                await s.execute(
+                    select(Evidence.id, Evidence.dedupe_key).where(
+                        Evidence.incident_id == incident_id
+                    )
+                )
+            ).all()
+        )
+    base = [
+        e
+        for e in ctx.evidence
+        if not str(dedupe.get(uuid.UUID(e.id), "")).startswith(TOOL_ONLY_PREFIXES)
+        and not str(dedupe.get(uuid.UUID(e.id), "")).endswith(TOOL_ONLY_SUFFIXES)
+    ]
+    ctx = ctx.model_copy(update={"evidence": base, "similar": []})
+    return {"context": ctx.model_dump(), "tool_results": tool_results}
+
+
+def build_allowed(incident: Incident, graph: ServiceGraph) -> list[str]:
+    related = {n for s in incident.services for n in graph.neighbours(s)}
+    return sorted(set(incident.services) | related)

@@ -16,6 +16,7 @@ WORKDIR /src
 COPY pyproject.toml uv.lock .python-version ./
 COPY apps/api/pyproject.toml apps/api/pyproject.toml
 COPY apps/investigator/pyproject.toml apps/investigator/pyproject.toml
+COPY chaos-lab/pyproject.toml chaos-lab/pyproject.toml
 COPY target-system/notification-worker/pyproject.toml target-system/notification-worker/pyproject.toml
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --package notification-worker --no-install-workspace

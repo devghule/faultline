@@ -159,6 +159,29 @@ async def similar(incident_id: uuid.UUID, session: SessionDep) -> list[SimilarIn
     ]
 
 
+@router.post(
+    "/incidents/{incident_id}/benchmark-snapshot",
+    dependencies=[Depends(require_csrf_header)],
+)
+async def snapshot(
+    incident_id: uuid.UUID,
+    session: SessionDep,
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> dict[str, object]:
+    """Chaos Lab (ADR 0009): freeze this incident as a replayable benchmark input."""
+    import httpx
+
+    from faultline_api.db import get_sessionmaker
+    from faultline_api.investigation import benchmark_snapshot
+
+    await _incident(session, incident_id)
+    graph = await jobs._graph.get()
+    async with httpx.AsyncClient(timeout=30) as http:
+        return await benchmark_snapshot(
+            get_settings(), get_sessionmaker(), incident_id, graph, http
+        )
+
+
 @router.get("/llm/status", response_model=LlmStatus)
 async def llm_status(
     session: SessionDep, settings: Annotated[Settings, Depends(get_settings)]
