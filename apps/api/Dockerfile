@@ -29,6 +29,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 FROM ${PYTHON_IMAGE} AS runtime
 RUN groupadd --system app && useradd --system --gid app --no-create-home app
 COPY --from=build --chown=app:app /app/.venv /app/.venv
+# Migrations run from the same image (the faultline-migrate service).
+COPY --chown=app:app apps/api/alembic.ini /app/alembic.ini
+COPY --chown=app:app apps/api/migrations /app/migrations
+WORKDIR /app
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1

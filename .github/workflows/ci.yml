@@ -105,9 +105,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Build and start the stack
-        run: docker compose -f infra/docker/compose.yaml up -d --build --wait --wait-timeout 180
+        run: |
+          docker network create faultline-net
+          docker compose -f infra/docker/compose.yaml up -d --build --wait --wait-timeout 180
       - name: API is healthy
         run: curl -fsS http://localhost:8000/healthz | tee /dev/stderr | jq -e '.status == "ok"'
+      - name: Migrations applied (incl. Procrastinate schema)
+        run: |
+          tables=$(docker compose -f infra/docker/compose.yaml exec -T faultline-db \
+            psql -U faultline -tAc "select string_agg(tablename, ',' order by tablename) from pg_tables where schemaname='public'")
+          echo "tables: $tables"
+          for t in incidents alerts incident_events evidence procrastinate_jobs; do [[ ",$tables," == *",$t,"* ]]; done
       - name: Postgres extensions are installed
         run: |
           exts=$(docker compose -f infra/docker/compose.yaml exec -T faultline-db \
