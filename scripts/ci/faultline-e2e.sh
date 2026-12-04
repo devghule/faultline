@@ -49,6 +49,14 @@ wait_for 60 "timeline events" has_timeline
 wait_for 180 "a changed metric in the evidence" has_evidence
 wait_for 60 "service graph with payment-service" has_graph
 
+# M3: an investigation runs automatically and always finishes (without API keys it
+# fails cleanly with "no provider configured"; it must never hang in queued/running).
+investigation_done() {
+  api "/api/incidents/$id/investigation" | jq -e '.status | IN("succeeded", "degraded", "failed")'
+}
+wait_for 180 "the automatic investigation to finish" investigation_done
+investigation=$(api "/api/incidents/$id/investigation")
+
 detail=$(api "/api/incidents/$id")
 evidence=$(api "/api/incidents/$id/evidence")
 timeline=$(api "/api/incidents/$id/timeline")
@@ -78,6 +86,7 @@ resolved=$(( $(date +%s) - start ))
   echo "| Timeline events | $(jq -r 'map(.kind) | group_by(.) | map("\(.[0]) ×\(length)") | join(", ")' <<<"$timeline") |"
   echo "| Evidence | $(jq -r 'map(.kind) | group_by(.) | map("\(.[0]) ×\(length)") | join(", ")' <<<"$evidence") |"
   echo "| Graph | $(jq -r '[.nodes[].id] | join(", ")' <<<"$graph") |"
+  echo "| Investigation | $(jq -r '"\(.status): \(.hypotheses[0].title // .error)"' <<<"$investigation") |"
   echo "| Auto-resolved | ${resolved}s after injection |"
 } >> "$SUMMARY"
 echo "faultline e2e passed"

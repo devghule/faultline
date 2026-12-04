@@ -1,0 +1,98 @@
+{
+ "name": "slow-query-inventory",
+ "fault": "slow_query",
+ "source": "synthetic",
+ "description": "Writes to inventory's items table wait on a lock; DB latency and request latency rise.",
+ "expected": {
+  "services": [
+   "inventory-service"
+  ],
+  "categories": [
+   "database_slow_queries"
+  ]
+ },
+ "context": {
+  "id": "66dbb43c-b6c6-5f1d-afc6-6efc2ae4aedf",
+  "title": "SlowDatabaseQueries on inventory-service",
+  "services": [
+   "inventory-service",
+   "order-service"
+  ],
+  "related_services": [
+   "payment-service"
+  ],
+  "alerts": [
+   {
+    "name": "SlowDatabaseQueries",
+    "service": "inventory-service",
+    "status": "firing",
+    "summary": "target/inventory-service: p95 DB operation 1.4s",
+    "starts_at": "2026-12-04T10:00:00+00:00"
+   },
+   {
+    "name": "HighLatencyP95",
+    "service": "inventory-service",
+    "status": "firing",
+    "summary": "target/inventory-service: p95 latency 1.5s",
+    "starts_at": "2026-12-04T10:00:00+00:00"
+   }
+  ],
+  "evidence": [
+   {
+    "id": "160730b3-f49c-5f39-83d8-db325fa874a8",
+    "kind": "metric_window",
+    "service": "inventory-service",
+    "title": "inventory-service: p95 database operation latency",
+    "summary": "summary={\"unit\": \"seconds\", \"min\": 0.004, \"max\": 1.42, \"last\": 1.42, \"changed\": true, \"baseline_mean\": 0.004, \"recent_mean\": 1.42} samples=[0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 0.004, 1.42, 1.42, 1.42, 1.42]"
+   },
+   {
+    "id": "32db4e6c-76eb-5bbd-8ffd-7cc32a2532bb",
+    "kind": "metric_window",
+    "service": "inventory-service",
+    "title": "inventory-service: p95 request latency",
+    "summary": "summary={\"unit\": \"seconds\", \"min\": 0.03, \"max\": 1.51, \"last\": 1.51, \"changed\": true, \"baseline_mean\": 0.03, \"recent_mean\": 1.51} samples=[0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 0.03, 1.51, 1.51, 1.51, 1.51]"
+   },
+   {
+    "id": "b9d5d185-c11d-5103-9c32-df8bf66b34d6",
+    "kind": "metric_window",
+    "service": "order-service",
+    "title": "order-service: p95 request latency",
+    "summary": "summary={\"unit\": \"seconds\", \"min\": 0.09, \"max\": 1.6, \"last\": 1.6, \"changed\": true, \"baseline_mean\": 0.09, \"recent_mean\": 1.6} samples=[0.09, 0.09, 0.09, 0.09, 0.09, 0.09, 0.09, 0.09, 1.6, 1.6, 1.6, 1.6]"
+   },
+   {
+    "id": "82663bc2-358d-5506-b391-5a2e5db85bb1",
+    "kind": "metric_window",
+    "service": "inventory-service",
+    "title": "inventory-service: 5xx error ratio",
+    "summary": "summary={\"unit\": \"ratio\", \"min\": 0.0, \"max\": 0.0, \"last\": 0.0, \"changed\": false} samples=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]"
+   },
+   {
+    "id": "adf9bf1a-dc40-5205-b94d-2c47c9112310",
+    "kind": "trace_sample",
+    "service": "inventory-service",
+    "title": "inventory-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1580}"
+   }
+  ],
+  "timeline": [],
+  "similar": []
+ },
+ "tool_results": [
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "inventory-service",
+    "metric": "db_pool_usage"
+   },
+   "evidence": [
+    {
+     "id": "3a774f52-baee-58c9-b9ff-37e6be5ec8ff",
+     "kind": "metric_window",
+     "service": "inventory-service",
+     "title": "inventory-service: DB connection pool usage",
+     "summary": "summary={\"unit\": \"ratio\", \"min\": 0.2, \"max\": 0.55, \"last\": 0.55, \"changed\": true, \"baseline_mean\": 0.2, \"recent_mean\": 0.55} samples=[0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.55, 0.55, 0.55, 0.55]"
+    }
+   ]
+  }
+ ]
+}

@@ -53,7 +53,12 @@ def database_url() -> Iterator[str]:
 async def session(database_url: str) -> AsyncIterator[AsyncSession]:
     engine = create_async_engine(database_url)
     async with engine.begin() as conn:  # every DB test starts from empty tables
-        await conn.execute(text("TRUNCATE incidents, alerts, incident_events, evidence CASCADE"))
+        await conn.execute(
+            text(
+                "TRUNCATE incidents, alerts, incident_events, evidence, investigations,"
+                " hypotheses, hypothesis_feedback, llm_daily_usage, llm_cache CASCADE"
+            )
+        )
     async with async_sessionmaker(engine, expire_on_commit=False)() as s:
         yield s
     await engine.dispose()

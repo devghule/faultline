@@ -1,8 +1,10 @@
 import { Link, useParams } from "react-router";
 
 import { EvidenceList } from "@/components/EvidenceList";
+import { HypothesesPanel } from "@/components/HypothesesPanel";
 import { ResolveButton } from "@/components/ResolveButton";
 import { ServiceGraphView } from "@/components/ServiceGraphView";
+import { SimilarIncidents } from "@/components/SimilarIncidents";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Timeline } from "@/components/Timeline";
 import { useEvidence, useIncident, useServiceGraph, useTimeline } from "@/hooks/useIncidents";
@@ -33,6 +35,7 @@ export function IncidentPage() {
         {i.resolved_by && ` · resolved by ${i.resolved_by}`} · {i.firing_count} of {i.alert_count}{" "}
         alerts firing
       </p>
+      <HypothesesPanel incidentId={i.id} evidence={evidence.data ?? []} />
       <div className="grid">
         <section className="panel">
           <h2>Service graph</h2>
@@ -51,6 +54,7 @@ export function IncidentPage() {
           )}
         </section>
       </div>
+      <SimilarIncidents incidentId={i.id} />
       <section className="panel">
         <h2>Evidence</h2>
         {evidence.data ? (

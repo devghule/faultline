@@ -99,6 +99,19 @@ Sign-in: create a GitHub OAuth app with callback `http://localhost:8000/auth/git
 put `GITHUB_OAUTH_CLIENT_ID`, `GITHUB_OAUTH_CLIENT_SECRET`, `SESSION_SECRET` and
 `ALLOWED_GITHUB_LOGINS` in `.env`. Or set `FAULTLINE_AUTH_MODE=disabled` for local use.
 
+### AI investigation (M3)
+
+Put at least one free key in `.env` (`GEMINI_API_KEY` from aistudio.google.com,
+`GROQ_API_KEY` from console.groq.com, `OPENROUTER_API_KEY` from openrouter.ai). When an
+incident opens or grows, Faultline collects fresh evidence, runs a few read-only follow-up
+queries and ranks up to three root-cause hypotheses, each citing evidence you can click.
+Budgets cap calls and tokens per run and per day; providers fall back in order.
+Without keys, incidents still work and the panel says no provider is configured.
+
+```bash
+uv run faultline-eval run --mode replay   # score the investigator offline on golden incidents
+```
+
 ## Repository layout
 
 ```

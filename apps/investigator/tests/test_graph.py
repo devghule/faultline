@@ -42,13 +42,18 @@ class Tools:
     def __init__(self) -> None:
         self.queries: list[ToolQuery] = []
 
-    async def run(self, query: ToolQuery) -> EvidenceItem | None:
+    async def run(self, query: ToolQuery) -> list[EvidenceItem]:
         self.queries.append(query)
         if query.tool == "error_traces":
             raise RuntimeError("tempo down")
-        return EvidenceItem(
-            id=f"ev-tool-{len(self.queries)}", kind=query.tool, service=query.service, title="tool"
-        )
+        return [
+            EvidenceItem(
+                id=f"ev-tool-{len(self.queries)}",
+                kind=query.tool,
+                service=query.service,
+                title="tool",
+            )
+        ]
 
 
 TRIAGE = json.dumps(

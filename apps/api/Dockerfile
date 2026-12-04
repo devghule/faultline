@@ -22,6 +22,7 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 # 2) Application code, installed non-editable so the runtime needs only the venv.
 COPY apps/api apps/api
+COPY apps/investigator apps/investigator
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --package faultline-api --no-editable
 
