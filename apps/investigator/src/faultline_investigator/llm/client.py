@@ -1,7 +1,9 @@
 """LLMClient: fallback across providers, budgets, cache, tracing, structured output."""
 
+import asyncio
 import json
 import logging
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import TypeVar
 
@@ -16,19 +18,32 @@ from faultline_investigator.llm.types import (
     Message,
     Provider,
     ProviderError,
+    RateLimitedError,
 )
 
 log = logging.getLogger(__name__)
 tracer = trace.get_tracer("faultline.llm")
 T = TypeVar("T", bound=BaseModel)
+R = TypeVar("R")
 
 
 class AllProvidersFailedError(Exception):
-    def __init__(self, errors: list[str]) -> None:
+    def __init__(self, errors: list[str], *, retry_in: float | None = None) -> None:
         super().__init__(
             "all providers failed: " + "; ".join(errors) if errors else "no provider configured"
         )
         self.errors = errors
+        # Set when every failure was a rate limit: seconds until the soonest provider frees up.
+        self.retry_in = retry_in
+
+
+def _all_rate_limited(errors: list[ProviderError | str]) -> float | None:
+    """Soonest retry when every failure was a rate limit, else None."""
+    if not errors or not all(isinstance(e, RateLimitedError) for e in errors):
+        return None
+    hints = [e.retry_after for e in errors if isinstance(e, RateLimitedError)]
+    known = [h for h in hints if h is not None]
+    return min(known) if known else 0.0
 
 
 @dataclass
@@ -50,14 +65,36 @@ class LLMClient:
     budget: Budget = field(default_factory=Budget)
     cache: ResponseCache | None = None
     calls: list[CallRecord] = field(default_factory=list)
+    # When every provider is rate limited, wait up to this long in total before giving up.
+    rate_limit_wait_s: float = 0.0
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
+
+    async def _with_rate_limit_waits(self, attempt: Callable[[], Awaitable[R]]) -> R:
+        waited = 0.0
+        while True:
+            try:
+                return await attempt()
+            except AllProvidersFailedError as exc:
+                left = self.rate_limit_wait_s - waited
+                if exc.retry_in is None or left <= 0 or exc.retry_in == float("inf"):
+                    raise
+                pause = min(max(exc.retry_in, 5.0), 65.0, left)
+                log.info("all providers rate limited; waiting %.0fs", pause)
+                await self.sleep(pause)
+                waited += pause
 
     async def complete(self, request: LLMRequest) -> LLMResponse:
+        return await self._with_rate_limit_waits(lambda: self._complete_once(request))
+
+    async def _complete_once(self, request: LLMRequest) -> LLMResponse:
         errors: list[str] = []
+        failures: list[ProviderError | str] = []
         for provider in self.providers:
             try:
                 return await self._call(provider, request)
             except ProviderError as exc:
                 errors.append(str(exc))
+                failures.append(exc)
                 self.calls.append(
                     CallRecord(
                         request.purpose,
@@ -73,7 +110,7 @@ class LLMClient:
                 )
                 if not exc.retryable:
                     continue
-        raise AllProvidersFailedError(errors)
+        raise AllProvidersFailedError(errors, retry_in=_all_rate_limited(failures))
 
     async def _call(self, provider: Provider, request: LLMRequest) -> LLMResponse:
         key = request.fingerprint(provider.name, provider.model)
@@ -112,7 +149,11 @@ class LLMClient:
 
     async def structured(self, request: LLMRequest, schema: type[T]) -> tuple[T, LLMResponse]:
         """JSON output validated against `schema`; one repair attempt per provider."""
+        return await self._with_rate_limit_waits(lambda: self._structured_once(request, schema))
+
+    async def _structured_once(self, request: LLMRequest, schema: type[T]) -> tuple[T, LLMResponse]:
         errors: list[str] = []
+        failures: list[ProviderError | str] = []
         for provider in self.providers:
             attempt = request
             for _ in range(2):
@@ -120,6 +161,7 @@ class LLMClient:
                     resp = await self._call(provider, attempt)
                 except ProviderError as exc:
                     errors.append(str(exc))
+                    failures.append(exc)
                     self.calls.append(
                         CallRecord(
                             request.purpose,
@@ -139,6 +181,7 @@ class LLMClient:
                 except (json.JSONDecodeError, ValidationError) as exc:
                     problem = str(exc).splitlines()[0][:300]
                     errors.append(f"{provider.name}: invalid output ({problem})")
+                    failures.append(errors[-1])
                     attempt = request.model_copy(
                         update={
                             "messages": [
@@ -152,7 +195,7 @@ class LLMClient:
                             ]
                         }
                     )
-        raise AllProvidersFailedError(errors)
+        raise AllProvidersFailedError(errors, retry_in=_all_rate_limited(failures))
 
 
 def _strip_fences(text: str) -> str:

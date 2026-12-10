@@ -21,3 +21,9 @@ A non-LLM ranker (anomaly score × upstream position in the dependency graph). F
 
 ## CI gate
 Evals replay recorded LLM responses. A PR that lowers top-3 accuracy beyond the CI noise threshold fails.
+
+## Recording (free-tier limits, ADR 0012)
+`eval-record` runs daily and records at most 60 goldens that have no cassette yet, spread
+across faults, and replays the ones already recorded. Runs that fail because every free
+provider is rate limited are discarded, never scored as wrong answers. The AI score covers
+the recorded goldens and grows each day; the baseline is compared on the same goldens.

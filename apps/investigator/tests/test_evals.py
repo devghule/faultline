@@ -1,15 +1,27 @@
+import argparse
 import json
 import re
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
+from faultline_investigator.evals import cli
 from faultline_investigator.evals.baseline import rank
 from faultline_investigator.evals.cli import gate
 from faultline_investigator.evals.golden import Golden, load_goldens
-from faultline_investigator.evals.runner import Report, Row, run_golden, score_baseline
+from faultline_investigator.evals.runner import (
+    Report,
+    Row,
+    recording_order,
+    run_golden,
+    score_baseline,
+)
 from faultline_investigator.llm import LLMRequest
 from faultline_investigator.llm.cassette import Cassette, RecordingProvider, ReplayProvider
-from faultline_investigator.llm.fake import FakeProvider
+from faultline_investigator.llm.config import LLMSettings
+from faultline_investigator.llm.fake import FailingProvider, FakeProvider
+from faultline_investigator.llm.types import Provider
 
 GOLDENS = Path(__file__).resolve().parents[3] / "evals" / "goldens"
 
@@ -138,3 +150,67 @@ async def test_record_then_replay_gives_identical_scores(tmp_path: Path) -> None
     replayed = await run_golden(g, [ReplayProvider("gemini", "m", Cassette(cassette))])
     assert recorded == replayed
     assert replayed.top1
+
+
+def test_recording_order_is_stable_and_balanced() -> None:
+    goldens = load_goldens(GOLDENS)
+    captured = [
+        g.model_copy(update={"name": f"{g.fault}-{i}", "source": "captured"})
+        for g in goldens
+        for i in range(3)
+    ]
+    order = recording_order(captured + goldens)
+    assert [g.source for g in order[: len(goldens)]] == ["synthetic"] * len(goldens)
+    faults = {g.fault for g in captured}
+    first_round = order[len(goldens) : len(goldens) + len(faults)]
+    assert {g.fault for g in first_round} == faults  # every fault before any repeats
+    assert [g.name for g in recording_order(list(reversed(captured)))] == [
+        g.name for g in recording_order(captured)
+    ]
+
+
+async def test_record_mode_keeps_good_runs_discards_rate_limited_ones(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    goldens = load_goldens(GOLDENS)
+    first = recording_order(goldens)[0]
+    answers = {g.name: scripted(g, correct=True) for g in goldens}
+    live: list[Provider] = [
+        FakeProvider(lambda r: answers[current[0]](r), name="gemini", model="m"),
+    ]
+    current = [first.name]
+    from faultline_investigator.llm.config import build_providers as real_build
+
+    def fake_build(s, http):  # type: ignore[no-untyped-def]
+        return live if s.mode == "live" else real_build(s, http)
+
+    monkeypatch.setattr(cli, "build_providers", fake_build)
+    monkeypatch.setattr(cli, "RATE_LIMIT_WAIT_S", 0.0)
+    monkeypatch.setattr(cli, "_settings", lambda mode, path: _replay_settings(mode, path))
+    args = argparse.Namespace(mode="record", cassettes=str(tmp_path), max_new=1)
+    code, report = await cli.run_record(args, [first])
+    assert code == 0
+    assert (tmp_path / f"{first.name}.json").exists()
+    assert report.rows[0].ai is not None
+    assert report.rows[0].ai.top1
+
+    # Second run: the recorded golden is replayed; a new one that hits limits is dropped.
+    second = recording_order(goldens)[1]
+    live[:] = [FailingProvider("gemini", rate_limited=True)]
+    args.max_new = 5
+    code, report = await cli.run_record(args, [first, second])
+    rows = {r.golden: r for r in report.rows}
+    kept = rows[first.name].ai
+    assert kept is not None
+    assert kept.top1
+    assert rows[second.name].ai is None
+    assert not (tmp_path / f"{second.name}.json").exists()
+
+
+def _replay_settings(mode: str, path: Path | None) -> LLMSettings:
+    return LLMSettings(
+        provider_order="gemini",
+        gemini_model="m",
+        mode=mode,
+        cassette_path=str(path) if path is not None and mode != "live" else None,
+    )

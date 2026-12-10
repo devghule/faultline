@@ -1,11 +1,21 @@
-# Records investigator eval cassettes against the live free-tier providers (ADR 0008/0009)
-# for every golden (synthetic and captured) and pushes them to the benchmark-data branch,
-# where CI replays them offline. Run after changing prompts, models or goldens.
+# Records investigator eval cassettes against the live free-tier providers (ADR 0008/0009/0012)
+# and pushes them to the benchmark-data branch, where CI replays them offline.
+#
+# Free tiers allow only so many calls a day, so each run records at most `max_new` goldens
+# that have no cassette yet (balanced across faults) and replays the rest. Runs nightly
+# until every golden is recorded. Run by hand after changing prompts, models or goldens
+# (delete the old cassettes on benchmark-data first, so they are re-recorded).
 name: eval-record
 
 on:
+  schedule:
+    - cron: "23 9 * * *" # daily, 14:53 IST: after the Gemini daily quota resets (00:00 PT)
   workflow_dispatch:
     inputs:
+      max_new:
+        description: "Record at most this many new goldens (free-tier daily limits)"
+        required: false
+        default: "60"
       only:
         description: "Space-separated golden names (empty = all)"
         required: false
@@ -13,15 +23,21 @@ on:
 
 permissions:
   contents: write # pushes cassettes to the benchmark-data branch
+  models: read # GitHub Models with GITHUB_TOKEN (ADR 0012)
+
+concurrency:
+  group: eval-record
+  cancel-in-progress: false
 
 jobs:
   record:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
     env:
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+      GITHUB_MODELS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
@@ -40,9 +56,10 @@ jobs:
       - name: Record
         env:
           ONLY: ${{ inputs.only }}
+          MAX_NEW: ${{ inputs.max_new || '60' }}
         run: |
-          args=()
-          [ -n "$ONLY" ] && read -ra names <<<"$ONLY" && args=(--only "${names[@]}")
+          args=(--max-new "$MAX_NEW")
+          [ -n "$ONLY" ] && read -ra names <<<"$ONLY" && args+=(--only "${names[@]}")
           uv run faultline-eval run --mode record --goldens evals/goldens /tmp/bench/goldens \
             --cassettes /tmp/bench/cassettes --report eval-report.md --results-out eval-results.json "${args[@]}"
       - name: Push cassettes to benchmark-data
@@ -52,9 +69,14 @@ jobs:
           git config user.name "faultline-eval"
           git config user.email "eval@users.noreply.github.com"
           git add cassettes && git diff --cached --quiet && { echo "no new cassettes"; exit 0; }
-          git commit -qm "eval: record cassettes (${{ github.run_id }})"
-          git push -q origin HEAD:benchmark-data
-      - uses: actions/upload-artifact@v5
+          git commit -qm "eval: record cassettes (${{ github.run_id }}, $(find cassettes -name '*.json' | wc -l) total)"
+          # chaos-lab may have pushed captures meanwhile; they touch other folders.
+          for _ in 1 2 3; do
+            git pull -q --rebase origin benchmark-data && git push -q origin HEAD:benchmark-data && exit 0
+            sleep 10
+          done
+          exit 1
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: eval-record

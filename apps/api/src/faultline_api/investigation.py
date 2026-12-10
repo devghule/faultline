@@ -363,6 +363,7 @@ async def run_investigation(
             daily=PgDailyUsage(sessions),
         ),
         cache=PgCache(sessions),
+        rate_limit_wait_s=settings.llm_rate_limit_wait_s,
     )
     tools = ApiToolRunner(settings, http, sessions, incident_id)
     try:
