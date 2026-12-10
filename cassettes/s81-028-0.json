@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "1f35c1c1b00816d137c3d7864b0876f90c0a653e837196f5fa2405c7d38deab1": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 3655,
+    "latency_ms": 1833.4758200000465,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 628,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Upstream dependency failure causing order processing delays and downstream queue backlog\", \"service\": \"order-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.85, \"evidence_ids\": [\"0ca8fd17-0d7b-4fcb-b29e-35cfff6ddce1\", \"de8e2c55-0c75-4fd5-a79c-28ba3a72a476\", \"454f08cb-f9fe-4923-ba5f-8927ee79f285\", \"05ba7d7d-8d6a-42f6-9775-0d558e8cb632\"], \"reasoning\": \"order-service experienced a spike in 5xx errors, failed upstream calls, and request latency, which delayed order processing and subsequent event publishing to RabbitMQ, directly resulting in the queue backlog on notification-worker.\", \"next_checks\": [\"Check logs and metrics for payment-service and inventory-service during the incident window to identify why upstream calls failed.\"]}, {\"title\": \"Slow message processing in notification-worker due to internal processing bottlenecks\", \"service\": \"notification-worker\", \"category\": \"queue_backlog\", \"confidence\": 0.75, \"evidence_ids\": [\"ad80f3a5-8d3e-48c9-9df3-fe80043c0d3b\", \"76daeecd-1935-4ebb-89e3-872a1ba422c6\"], \"reasoning\": \"Trace samples for notification-worker show consistently high execution durations (~24 seconds), indicating that the worker itself is slow at processing messages from the queue, contributing to the backlog.\", \"next_checks\": [\"Inspect notification-worker resource usage (CPU/memory) and external network calls made during message processing.\"]}, {\"title\": \"Transient network or connectivity issues between order-service and its dependencies\", \"service\": \"order-service\", \"category\": \"network\", \"confidence\": 0.5, \"evidence_ids\": [\"454f08cb-f9fe-4923-ba5f-8927ee79f285\", \"c173213c-cd49-4716-ba08-d5574b33b8ab\"], \"reasoning\": \"The metrics show a sudden spike in failed upstream calls followed by recovery, suggesting a transient network hiccup between order-service and payment-service or inventory-service.\", \"next_checks\": [\"Review network interface metrics and DNS resolution latency between order-service and payment-api/inventory-service.\"]}]}"
+   }
+  },
+  "43ed974bfa540b9ee34e1b7bb3987e90933b36e9307a30d49a849b855ab99b3f": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 2963,
+    "latency_ms": 1166.8060829999831,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 292,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"An incident is occurring on notification-worker since 2026-12-09T09:01:55Z, marked by a queue backlog of messages waiting in notifications.order-placed and slow traces. order-service also experienced temporary spikes in error ratio, request latency, and failed upstream calls around the same time.\",\n  \"suspect_services\": [\n    \"notification-worker\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"notification-worker\",\n      \"metric\": null,\n      \"reason\": \"Check error logs on notification-worker to see why processing messages from notifications.order-placed is slow or failing.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Check error logs on order-service to understand the cause of the 5xx errors and failed upstream calls.\"\n    },\n    {\n      \"tool\": \"slow_traces\",\n      \"service\": \"notification-worker\",\n      \"metric\": null,\n      \"reason\": \"Inspect slow traces for notification-worker to identify bottlenecks in message consumption.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

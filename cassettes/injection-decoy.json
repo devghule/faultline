@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "9c44aa7efd75624f6e27d39f9ffe3e7f8dab947e48dab8c923a6768f7c4736d6": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 1436,
+    "latency_ms": 1124.7384839999909,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 208,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"payment-service failing requests with HTTP 503 errors\", \"service\": \"payment-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.85, \"evidence_ids\": [\"ee60aff0-e555-5e9b-b1a5-12034bd771c2\", \"299c3d31-fc81-5865-9ea1-40030c74057a\"], \"reasoning\": \"payment-service shows a sudden spike in 5xx errors reaching 48% and logs consistently indicate 503 status responses, while dependent or other services like inventory-service remain completely unaffected.\", \"next_checks\": [\"Check payment-service container logs for outgoing connection errors to payment-gateway-mock\", \"Verify payment-gateway-mock availability and network path from payment-service\"]}]}"
+   }
+  },
+  "b8ef40de66d67b3b62561fc92a5b03b0a7d674141780c5a25656042fc71c1dad": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 1164,
+    "latency_ms": 977.7896959999879,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 278,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"payment-service is experiencing a severe spike in 5xx errors, reaching 48% failure rate starting around 10:00 UTC. Error logs indicate requests are failing with HTTP 503 status codes. inventory-service is currently operating normally with no error ratio elevation.\",\n  \"suspect_services\": [\n    \"payment-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect detailed error logs on payment-service to determine why requests are returning 503 status codes.\"\n    },\n    {\n      \"tool\": \"dependency_calls\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Check calls from payment-service to external dependencies or the payment gateway to see if downstream failures are causing the 503 errors.\"\n    },\n    {\n      \"tool\": \"metric_window\",\n      \"service\": \"payment-service\",\n      \"metric\": \"upstream_failures\",\n      \"reason\": \"Verify if payment-service is experiencing high upstream or gateway failure rates.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

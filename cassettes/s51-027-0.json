@@ -1,0 +1,17 @@
+{
+ "entries": {
+  "b1436d4972d0f74318b5fd6314c7a1b19e6509c2beb385d8a620dc3c2285b83e": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 8686,
+    "latency_ms": 4191.390605999999,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 583,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Database connection pool exhaustion on payment-service\",\n      \"service\": \"payment-service\",\n      \"category\": \"connection_pool_exhaustion\",\n      \"confidence\": 0.95,\n      \"evidence_ids\": [\n        \"083e80e4-e3c0-4b56-93da-9854de698680\",\n        \"943ebfbe-081d-4465-b37e-e4bdca745078\",\n        \"33f69568-0687-45de-9e90-f62aec7fdb53\"\n      ],\n      \"reasoning\": \"The payment-service is experiencing connection timeouts when trying to talk to its database, leading to saturated DB pools, a rise in p95 request latency, and an increase in 5xx error rates to 100%. Since order-service calls payment-service, this failure cascades up to order-service.\",\n      \"next_checks\": [\n        \"Check payment-service database connection pool configuration and active connections via database monitoring\",\n        \"Inspect payment-service logs for database timeout errors and slow queries\"\n      ]\n    },\n    {\n      \"title\": \"Upstream dependency failure cascading from payment-service to order-service\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"d3f77337-c5a5-45c7-ab5d-51623fe25f3c\",\n        \"8b0fb31f-60a3-4b7c-8445-15cf37630f8a\",\n        \"ae426c70-70fe-46dd-b45d-f545dc716847\"\n      ],\n      \"reasoning\": \"order-service depends on payment-service (via payment-api). As payment-service fails due to connection pool issues, order-service encounters failed upstream calls, increased p95 latency, and high 5xx errors.\",\n      \"next_checks\": [\n        \"Verify order-service circuit breaker or timeout settings for calls to payment-api\",\n        \"Inspect order-service metrics for downstream dependency error rates\"\n      ]\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

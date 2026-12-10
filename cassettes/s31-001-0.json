@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "9cee452dbbc04f215bfe7e481254b697c447bcee0a980dd9c32316271e89493c": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 6534,
+    "latency_ms": 1829.1625299999907,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 561,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Upstream external payment gateway failure or timeout causing payment-service errors\",\n      \"service\": \"payment-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"b72819d7-65a3-40f3-857f-f916781c92cf\",\n        \"7dfbe23a-c49d-4532-840b-0690c2d3e369\",\n        \"13c653af-1065-44aa-8f53-ff2aec19d2dd\"\n      ],\n      \"reasoning\": \"payment-service shows a sharp spike in 5xx error ratio and unhandled internal server error logs while its database and request latencies remain completely stable, pointing to failure in its external downstream dependency (payment-gateway-mock). This causes order-service to fail upstream calls and return 5xx errors as well.\",\n      \"next_checks\": [\n        \"Inspect payment-service container logs for external HTTP client errors or timeouts communicating with payment-gateway-mock\",\n        \"Check network connectivity and DNS resolution from payment-service to payment-gateway-mock\"\n      ]\n    },\n    {\n      \"title\": \"Unhandled application exception in payment-service transaction handling\",\n      \"service\": \"payment-service\",\n      \"category\": \"application_errors\",\n      \"confidence\": 0.45,\n      \"evidence_ids\": [\n        \"b72819d7-65a3-40f3-857f-f916781c92cf\",\n        \"7dfbe23a-c49d-4532-840b-0690c2d3e369\"\n      ],\n      \"reasoning\": \"payment-service logs report generic internal server errors without database degradation or latency spikes, which could indicate a software bug or unhandled exception in recently executed code path within payment-service itself, though no deploy note is recorded for payment-service.\",\n      \"next_checks\": [\n        \"Inspect complete stack traces in payment-service application logs for unhandled exceptions\",\n        \"Review recent code changes or feature flag toggles in payment-service\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "a11127730410cc48ce0e00b2197ef9e0153d11ac51f21bcd726507d86b3f3bc8": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 5536,
+    "latency_ms": 1388.5134440000115,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 279,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"High 5xx error rates have been firing on payment-service and order-service since 2026-12-04T14:48:36. Order-service is experiencing a spike in failed upstream calls to payment-api, with error traces pointing to payment-service internal failures.\",\n  \"suspect_services\": [\n    \"payment-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Examine the unhandled error logs in payment-service to determine why payment requests are failing.\"\n    },\n    {\n      \"tool\": \"error_traces\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect error traces for payment-service to identify failing internal spans or downstream gateway issues.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Check order-service error logs to verify error details when calling payment-service.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

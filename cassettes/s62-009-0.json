@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "66aefdb61795ce85d8c4b13bf7080062bcbfec8f185318fdead36589d725b658": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 7347,
+    "latency_ms": 1841.1511680000103,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 542,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Bad deployment introduced application errors in inventory-service\",\n      \"service\": \"inventory-service\",\n      \"category\": \"bad_deploy\",\n      \"confidence\": 0.95,\n      \"evidence_ids\": [\n        \"d46caac3-2ace-4f46-a7d2-c7b0a89a5e27\",\n        \"9c83934c-d886-4c5e-8d7b-0a048734361c\",\n        \"ed2e3254-0983-4a62-8e7c-17c3c9e4fc8a\"\n      ],\n      \"reasoning\": \"A deploy of inventory-service from version 1.0.0 to 1.1.4 occurred right before the 5xx error ratio spiked up to ~38%. Trace samples and metrics confirm that inventory-service started throwing errors immediately following this deployment change.\",\n      \"next_checks\": [\n        \"Inspect inventory-service application logs for unhandled exceptions or panic states introduced in version 1.1.4\",\n        \"Review git diff or release notes between versions 1.0.0 and 1.1.4 for inventory-service\"\n      ]\n    },\n    {\n      \"title\": \"Upstream dependency failures cascading from inventory-service to order-service\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"51241a8b-c024-4797-8846-5a9fd3d77d1d\",\n        \"be7ecdf5-1833-4e89-9925-74036ff177d7\"\n      ],\n      \"reasoning\": \"As a downstream client calling inventory-service, order-service experienced elevated failed upstream calls and a spike in its own 5xx error ratio as a direct result of inventory-service's deployment failure.\",\n      \"next_checks\": [\n        \"Verify order-service circuit breaker or error handling logic when interacting with inventory-service\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "6c1a45c78ac1dfda0bb61f6247f2a64dc21705e7ad75173aea8ec6875510c103": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 6119,
+    "latency_ms": 1076.540811999962,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 280,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"An incident started on inventory-service at 2026-12-07T03:23:15+00:00 immediately following a deployment from version 1.0.0 to 1.1.4, causing its 5xx error ratio to spike to roughly 38%. This subsequently caused order-service (which calls inventory-service) to experience elevated error rates and upstream failures, prompting a rollback of inventory-service at 03:25:12.\",\n  \"suspect_services\": [\n    \"inventory-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"inventory-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect the error logs of inventory-service during version 1.1.4 deployment to identify the exact exception or failure causing the 5xx responses.\"\n    },\n    {\n      \"tool\": \"error_traces\",\n      \"service\": \"inventory-service\",\n      \"metric\": null,\n      \"reason\": \"Examine error traces in inventory-service to pinpoint which endpoints or internal operations are failing.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

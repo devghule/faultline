@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "2275c713947f75c7689f4d920dd76530422be2cc0db3eb05cc073615a2b87fc6": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 7177,
+    "latency_ms": 1064.929794999955,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 265,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Unhandled application exceptions in order-service\",\n      \"service\": \"order-service\",\n      \"category\": \"application_errors\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"c041cdf6-e86c-47fb-8c9d-bf6f311a08a1\",\n        \"c553c4dc-b247-40c0-8eb3-3e5beb2e107d\",\n        \"12692f8c-0148-4c28-badc-64b1b4d34970\"\n      ],\n      \"reasoning\": \"order-service error ratio spiked to over 35% with numerous unhandled error logs while processing requests, pointing to an internal application bug.\",\n      \"next_checks\": [\n        \"Inspect detailed stack traces for the unhandled exceptions in order-service logs\",\n        \"Review code changes introduced in recent order-service versions\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "7b4f68269cdf8f15d3bd2fa324027e22bef95f599c8c56bcccc4481cafad7893": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 5917,
+    "latency_ms": 1158.1221479999613,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 291,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"order-service is experiencing a high error rate with over 27% of requests failing with 5xx internal server errors starting around 2026-12-09T08:14 UTC. The errors coincide with recent deployments of both order-service and payment-service, though order-service error logs show unhandled exceptions while processing requests.\",\n  \"suspect_services\": [\n    \"order-service\",\n    \"payment-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Examine stack traces for the unhandled server errors occurring in order-service.\"\n    },\n    {\n      \"tool\": \"error_traces\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect failing traces on POST /orders to identify which downstream call or internal logic is failing.\"\n    },\n    {\n      \"tool\": \"metric_window\",\n      \"service\": \"payment-service\",\n      \"metric\": \"error_ratio\",\n      \"reason\": \"Check if payment-service is returning errors to order-service despite healthy latency metrics.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

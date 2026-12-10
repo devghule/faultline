@@ -1,0 +1,17 @@
+{
+ "entries": {
+  "225dd24f765b62f247760d265825bcd759eb33f16142b2c4fd03f47b36ba6267": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 8152,
+    "latency_ms": 4091.462718999992,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 541,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Latency regression or external dependency slowness in payment gateway accessed via payment-service\",\n      \"service\": \"payment-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"8e97257c-bec3-45e7-806c-cdf510b72592\",\n        \"09ff7e6a-58d6-48dc-9965-d23d4db78578\",\n        \"c0516f62-bb98-4cab-b1af-d9e292f88428\"\n      ],\n      \"reasoning\": \"payment-service shows p95 request latency spikes up to 2.42s while its internal database latency remains fast and 5xx error ratio is 0, indicating that calls from order-service to payment-api are timing out or taking significantly longer due to downstream calls to the external payment gateway.\",\n      \"next_checks\": [\n        \"Check payment-service logs for outgoing HTTP request durations and status codes to the payment gateway mock.\"\n      ]\n    },\n    {\n      \"title\": \"Upstream call timeouts causing 5xx errors on order-service\",\n      \"service\": \"order-service\",\n      \"category\": \"application_errors\",\n      \"confidence\": 0.75,\n      \"evidence_ids\": [\n        \"bc6d40d6-396d-4e4c-b605-8640a4c4d31c\",\n        \"1e7aeaa4-4bd6-476c-a122-161677f0a0aa\",\n        \"46054cf1-a012-4ef9-988d-a3f7300edfda\"\n      ],\n      \"reasoning\": \"order-service error ratio and failed upstream calls rose concurrently, corresponding with high p95 latencies matching the slow traces when calling payment-service.\",\n      \"next_checks\": [\n        \"Review order-service HTTP client timeout configuration for calls made to payment-api.\"\n      ]\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}
