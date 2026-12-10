@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "8dd2051e490e650f61f78de3069e5ce7cda51e1825e7502280f17039da8680c0": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 2479,
+    "latency_ms": 1858.845365999997,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 565,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"External payment gateway failure causing 503 errors in payment-service\",\n      \"service\": \"payment-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"7d2406fe-0fa3-5f82-b9f1-84a3cc140140\",\n        \"a3f18fe9-a43e-5c2d-a6aa-c3c6068c775b\",\n        \"c9b741fd-599c-557a-b9e5-1ee4be5f1866\",\n        \"edf62bd2-31f1-5f50-ba64-7ee687540ad3\"\n      ],\n      \"reasoning\": \"payment-service is returning 503 errors on /payments requests while its internal database latency and request latency remain completely stable and request rates are flat, indicating the failure originates in an uninstrumented external dependency (payment-gateway-mock). order-service fails as a direct consequence.\",\n      \"next_checks\": [\n        \"Check payment-service logs for external HTTP client timeout or connection errors to payment-gateway-mock\",\n        \"Verify status of the external payment gateway\"\n      ]\n    },\n    {\n      \"title\": \"Upstream communication failure from order-service to payment-service\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.15,\n      \"evidence_ids\": [\n        \"5624d41c-2e93-5123-837a-b39f6408b37a\",\n        \"034c7bd9-f2f0-5e44-a4b7-093350558a71\"\n      ],\n      \"reasoning\": \"order-service fails when calling payment-service, but since payment-service itself is throwing 503s on its routes, this is primarily a downstream symptom of payment-service issues rather than an order-service root cause.\",\n      \"next_checks\": [\n        \"Verify network connectivity between order-service and payment-service\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "bc53428b37c6099dca49e9293785e68acdb06032e614983058718f9aae6e3da6": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 2030,
+    "latency_ms": 934.2908910000034,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 223,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"Both payment-service and order-service are experiencing high 5xx error rates starting around 2026-12-04T10:00:00+00:00. Order-service is failing because its calls to payment-service are returning 503 errors.\",\n  \"suspect_services\": [\"payment-service\", \"order-service\"],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Examine detailed error logs in payment-service to understand the root cause of the 503 failures on the /payments route.\"\n    },\n    {\n      \"tool\": \"dependency_calls\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Check if payment-service is experiencing failures communicating with the external payment gateway or database.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

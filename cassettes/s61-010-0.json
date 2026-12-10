@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "5f802bd740b69299fee145856af1020b7cc0ce23c3aa5019eb1878def908ce88": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 7865,
+    "latency_ms": 1903.6326320000398,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 623,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Regression in order-service version 1.1.8 causing high error rates and request latency\", \"service\": \"order-service\", \"category\": \"bad_deploy\", \"confidence\": 0.95, \"evidence_ids\": [\"c19b7f10-6a92-439b-824a-b7f907cbd367\", \"7b084210-ee73-4591-b3fe-67e276818648\", \"87167b1e-6b0c-4b59-a574-9bc462ca3c89\", \"7721dce0-f29d-451e-9766-4a10286bcab9\"], \"reasoning\": \"order-service was deployed at 03:30:11, immediately preceding the high 5xx error rate spike and p95 latency jump. Rolling back to 1.0.777 at 03:32:17 resolved the incident, pointing directly to a code regression in version 1.1.8.\", \"next_checks\": [\"git diff v1.0.0 v1.1.8 to inspect changes made in the release\", \"review order-service application logs around 03:30 UTC for unhandled exceptions or timeout configurations\"]}, {\"title\": \"Upstream timeout or performance degradation on payment-service during POST /orders\", \"service\": \"payment-service\", \"category\": \"latency_regression\", \"confidence\": 0.4, \"evidence_ids\": [\"c4e9395e-6e29-404c-951e-ccef1e962ff1\", \"6779b3d7-a0ba-424c-9bff-80dbec2e7647\", \"8160efd8-d6a0-4278-ba2d-27450eb727f9\", \"817cb9a6-0f33-4370-bbd6-2f407a4295c7\"], \"reasoning\": \"Traces show requests taking over 8 seconds during POST /orders, and payment-service experienced a spike in p95 latency and failed upstream calls/5xx errors. However, payment-service was deployed earlier at 02:52:44, whereas the incident spike coincides precisely with the order-service deployment.\", \"next_checks\": [\"inspect payment-service traces and logs to see if external payment gateway calls are hanging\", \"check payment-service connection pool metrics\"]}]}"
+   }
+  },
+  "f0c53722a6e41edb7bf8e1c30194c7bbc12db742f862251d42167e0163113e52": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 6309,
+    "latency_ms": 1287.5364159999663,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 242,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"order-service experienced a high error rate and increased latency starting right after version 1.1.8 was deployed at 03:30 UTC. A rollback to version 1.0.777 was subsequently performed at 03:32 UTC. Traces indicate elevated durations and errors occurring during POST /orders calls.\",\n  \"suspect_services\": [\n    \"order-service\",\n    \"payment-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Check recent error logs in order-service around the 1.1.8 deployment to identify why POST /orders calls failed or timed out.\"\n    },\n    {\n      \"tool\": \"dependency_calls\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect outgoing dependency calls from order-service to payment-service and inventory-service during the incident window.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

@@ -1,0 +1,17 @@
+{
+ "entries": {
+  "f055ea8f1f44c4baa806973c1258b6992068086613233d29cf9966f04d1a65e3": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 7813,
+    "latency_ms": 1951.7005900000868,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 629,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Bad deployment introducing errors and latency in payment-service\",\n      \"service\": \"payment-service\",\n      \"category\": \"bad_deploy\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"6cf26fcc-a0f3-40f1-a6d7-64b4844d9811\",\n        \"d8edeab9-32e4-4e7d-844f-350c0664b42b\",\n        \"36392e0a-03f4-4494-b6f5-cca3a914e610\",\n        \"315c6b0b-1b2c-41d0-89f3-d4e9ce20a7d0\"\n      ],\n      \"reasoning\": \"payment-service was deployed to version 1.1.6 right before the incident started at 07:49:24. Shortly after, payment-service experienced a spike in 5xx errors and high request latency. The incident resolved after rolling back to 1.0.998.\",\n      \"next_checks\": [\n        \"Inspect application logs in payment-service for unhandled exceptions or connection errors introduced in version 1.1.6\",\n        \"Review git diff between payment-service versions 1.0.0 and 1.1.6\"\n      ]\n    },\n    {\n      \"title\": \"Upstream dependency failures cascading from payment-service to order-service\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.7,\n      \"evidence_ids\": [\n        \"732ad25a-a5d1-439f-96e9-c4a4bc59098c\",\n        \"7cbb21bf-2eda-49ab-a5bd-b2bd9592ee3d\",\n        \"7b13fca9-ac4d-446c-9524-32b72885801d\"\n      ],\n      \"reasoning\": \"order-service calls payment-service (payment-api). As payment-service encountered issues due to the bad deploy, order-service calls to payment-api failed, causing order-service to throw 5xx errors and observe high p95 latencies.\",\n      \"next_checks\": [\n        \"Verify circuit breaker or timeout configurations between order-service and payment-service\"\n      ]\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "59cefea12561d8a7e2b9cbd0b75996c9fcb6010498e3da71e5407ca983caf6d9": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 8202,
+    "latency_ms": 1820.0280720000137,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 522,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"payment-service internal server errors causing order-service upstream failures\",\n      \"service\": \"payment-service\",\n      \"category\": \"application_errors\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"02c166ab-c7d4-4b34-90ad-fc5df550f0fa\",\n        \"ca81afca-e585-4346-a6a6-ef4671c4cb10\",\n        \"dd1858a5-2174-49df-bf0b-0940c1cdc799\"\n      ],\n      \"reasoning\": \"payment-service shows a sharp increase in its 5xx error ratio along with unhandled internal server error logs. Since order-service calls payment-service, these downstream failures directly trigger failed upstream calls and 5xx responses in order-service.\",\n      \"next_checks\": [\n        \"Inspect payment-service application logs for stack traces related to unhandled errors.\",\n        \"Check communication status between payment-service and the external payment gateway mock.\"\n      ]\n    },\n    {\n      \"title\": \"Upstream dependency communication failure between order-service and payment-service\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.6,\n      \"evidence_ids\": [\n        \"dd1858a5-2174-49df-bf0b-0940c1cdc799\",\n        \"aa0e2d66-783b-48c3-831d-1a6c7e915b06\"\n      ],\n      \"reasoning\": \"order-service experienced a sudden jump in failed upstream calls to payment-api simultaneously with its 5xx error ratio spike, pointing to potential network or routing issues targeting payment-api.\",\n      \"next_checks\": [\n        \"Verify DNS and network connectivity from order-service to payment-api.\",\n        \"Check Envoy or API gateway logs if present between order-service and payment-service.\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "cf6bbf5c094d4c4784e3605bd24b5bfa02c78fe451874efe7e5e4a275d4cfd2e": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 6820,
+    "latency_ms": 746.1885899999743,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 168,
+    "provider": "gemini",
+    "text": "{\"summary\": \"Since 2026-12-06T03:25:36+00:00, both order-service and payment-service have been experiencing high 5xx error rates due to upstream call failures from order-service to payment-service.\", \"suspect_services\": [\"order-service\", \"payment-service\"], \"queries\": [{\"tool\": \"error_logs\", \"service\": \"payment-service\", \"metric\": null, \"reason\": \"Examine unhandled server errors in payment-service to identify root cause of payment processing failures.\"}, {\"tool\": \"error_logs\", \"service\": \"order-service\", \"metric\": null, \"reason\": \"Check order-service logs for details on failed upstream calls to payment-api.\"}]}"
+   }
+  }
+ },
+ "version": 1
+}

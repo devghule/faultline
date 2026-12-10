@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "4ebdeacd790114612705fa416bbf0f1b245153b4da4a03918e84241b6fc05691": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 6302,
+    "latency_ms": 3206.2684400000308,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 350,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Application regression introduced in recent order-service deployment\",\n      \"service\": \"order-service\",\n      \"category\": \"bad_deploy\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"c164d8fa-288d-40e3-a693-9362a8e44202\",\n        \"5feda994-524e-4b2f-aef2-d7f983a04caf\",\n        \"a1f55a19-b263-4f24-a7e7-348cce30ed31\",\n        \"2bb8d46b-15a5-45e8-a454-66b47b07557a\"\n      ],\n      \"reasoning\": \"Deployments of order-service occurred shortly before the error rate spiked significantly, reaching over 44%. Error logs show unhandled internal server errors during request processing on POST /orders, while downstream dependencies like inventory-service and payment-service remain healthy.\",\n      \"next_checks\": [\n        \"Inspect the application stack traces for the unhandled exceptions in order-service version 1.0.997\",\n        \"Roll back order-service to version 1.0.0 to verify if error rates return to baseline\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "a076f53073aa9bc7bf3a70a0dcf698e9584fc33964bb0e07c28be8e45170ea01": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 5218,
+    "latency_ms": 1078.3525089999557,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 210,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"order-service is experiencing a high 5xx error rate (around 33-44% of requests failing) following recent deployments on 2026-12-09. Logs show unhandled internal server errors while processing requests to POST /orders.\",\n  \"suspect_services\": [\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Examine the exact stack traces and error messages for the unhandled exceptions in order-service.\"\n    },\n    {\n      \"tool\": \"error_traces\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect failing traces for POST /orders to identify which downstream dependency or code path is causing the failures.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

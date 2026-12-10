@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "67a1c7762e815fb586a4268a61a4f396888af063918d1eaa1e33d7ebf18a3861": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 5142,
+    "latency_ms": 2156.3011409999717,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 240,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Memory leak introduced in recent payment-service deployment\",\n      \"service\": \"payment-service\",\n      \"category\": \"bad_deploy\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"77892d95-8437-4276-8584-4e5a475a43e9\",\n        \"53bfea08-82e4-482e-b4b7-188f704dff9b\"\n      ],\n      \"reasoning\": \"The MemoryGrowing alert fired directly following a sequence of rapid deployments of payment-service version changes. While error rates and latencies are unaffected so far, resident memory continuously grows, pointing to a memory leak in the deployed application version.\",\n      \"next_checks\": [\n        \"Inspect payment-service heap profile or container memory allocation metrics to identify leaking objects or buffers.\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "b04789fb94876b024bab8bb12ba68e2a484d301d076438afa0ed616b324ccd9e": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 4052,
+    "latency_ms": 1230.705367999974,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 214,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"Payment-service has an active 'MemoryGrowing' alert since 2026-12-06T05:52:51 UTC, following recent deployments. Request rates and error ratios remain stable across both order-service and payment-service, but resident memory usage continues to increase.\",\n  \"suspect_services\": [\n    \"payment-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Check for errors, warnings, or memory-related stack traces in payment-service.\"\n    },\n    {\n      \"tool\": \"metric_window\",\n      \"service\": \"payment-service\",\n      \"metric\": \"db_pool_usage\",\n      \"reason\": \"Check if database connection pool or resource leaks are contributing to memory growth.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

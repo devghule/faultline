@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "348b7014f0a8e6d0fcf55e197ed3583bd284fa740004a66b02fe64b4e27e2474": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 5996,
+    "latency_ms": 1073.0869000000212,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 254,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"Order-service is experiencing a high error rate with approximately 22.5% of requests failing with 5xx errors since 2026-12-09T08:43:21+00:00. This is correlated with a significant spike in failed upstream calls to payment-api, although payment-service itself shows zero internal 5xx errors.\",\n  \"suspect_services\": [\n    \"order-service\",\n    \"payment-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Examine payment-service error logs to understand why calls from order-service are failing despite zero internal 5xx errors.\"\n    },\n    {\n      \"tool\": \"error_traces\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect specific error traces on order-service to identify the exact nature and response codes of the failing upstream payment-api calls.\"\n    }\n  ]\n}"
+   }
+  },
+  "fb6f66e849bb493dea81baff1a4815371f6eaf1c208c7c24444194b8e450fee9": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 7233,
+    "latency_ms": 1637.701997000022,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 524,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Upstream communication failures between order-service and payment-service\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"bee7b385-7529-4ffb-965e-b1b644322ee3\",\n        \"36808906-93cc-4ca6-a879-734883572473\",\n        \"1b1f7a55-129c-4bca-be39-a9e105c96086\"\n      ],\n      \"reasoning\": \"order-service experiences a sharp spike in failed upstream calls to payment-api concurrently with its 5xx error ratio increasing, while payment-service shows zero internal 5xx errors and stable performance metrics, suggesting network or client-side integration issues when calling payment-service.\",\n      \"next_checks\": [\n        \"Check order-service application logs for connection timeouts or DNS resolution issues contacting payment-api\",\n        \"Inspect network policies or service mesh configuration between order-service and payment-service\"\n      ]\n    },\n    {\n      \"title\": \"Payment gateway mock latency or transient failures\",\n      \"service\": \"payment-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.4,\n      \"evidence_ids\": [\n        \"c8681d01-9265-4721-98d5-092daaced975\",\n        \"bee7b385-7529-4ffb-965e-b1b644322ee3\"\n      ],\n      \"reasoning\": \"payment-service relies on an external payment gateway mock without telemetry. If the gateway is slow or dropping requests, payment-service might return timeouts or error codes to order-service without registering internal 5xx errors.\",\n      \"next_checks\": [\n        \"Check payment-service logs for outgoing HTTP request durations and status codes returned by payment-gateway-mock\"\n      ]\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

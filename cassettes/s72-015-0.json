@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "314b6340ffe8b396d9d3a6dcbe75f6eecd429e92f5fbd0b5cb9e1ba38d4456c6": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 5031,
+    "latency_ms": 6022.658913999976,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 619,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Resident memory growth in inventory-service due to potential cache/memory leak\",\n      \"service\": \"inventory-service\",\n      \"category\": \"resource_exhaustion\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"4840bcb0-5dda-44bb-88ac-97f819cb3f58\",\n        \"2e3a50c3-dfb1-4339-86ce-3e38ad969030\",\n        \"465b9e7e-6c72-4c1b-9c3c-a629138fe367\",\n        \"776bef87-36a8-4223-a34d-8c82412149f6\"\n      ],\n      \"reasoning\": \"The alert and metrics directly state that inventory-service resident memory keeps growing while request rate is stable and database latencies are very low, pointing to an internal memory accumulation or leak in inventory-service.\",\n      \"next_checks\": [\n        \"Inspect inventory-service heap or memory profile dumps\",\n        \"Check Redis cache eviction policies and memory usage\"\n      ]\n    },\n    {\n      \"title\": \"Transient latency spikes in order-service following recent rollouts\",\n      \"service\": \"order-service\",\n      \"category\": \"latency_regression\",\n      \"confidence\": 0.65,\n      \"evidence_ids\": [\n        \"439e14b6-4ea7-4a2a-aba8-79e53ff2daf5\",\n        \"ca793d43-91da-48eb-8526-e99fd5381c5b\",\n        \"15627622-662d-4270-871b-bef20c7dd4d2\",\n        \"e9f4eaa0-8ec8-420f-b7a8-e4f934cfa4db\"\n      ],\n      \"reasoning\": \"order-service shows p95 latency spikes up to 2.38s and slow trace samples around the time of recent deployments, though 5xx error ratios remain at zero.\",\n      \"next_checks\": [\n        \"Analyze order-service spans to identify which downstream call or internal handler causes the latency\",\n        \"Review recent commit history in order-service version 1.0.730\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "4db0425f5da4f37382aba07b85832d49de9486b23bd9d545a29a441dffab540b": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 4145,
+    "latency_ms": 1273.3880719999888,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 252,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"Inventory-service is experiencing a memory-growing issue with resident memory steadily increasing. Meanwhile, order-service shows slow traces and p95 latency spikes following recent deployments, while request error rates and DB latencies remain stable.\",\n  \"suspect_services\": [\n    \"inventory-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"inventory-service\",\n      \"metric\": null,\n      \"reason\": \"Check for errors, warnings, or memory-related stack traces in inventory-service.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect error logs corresponding to slow/error traces on POST /orders.\"\n    },\n    {\n      \"tool\": \"slow_traces\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Analyze slow traces on order-service to identify downstream bottlenecks or internal delays.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

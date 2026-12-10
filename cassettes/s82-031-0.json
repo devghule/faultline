@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "21b797dba1540a541191f70775beabdf14f5a71502272dbdf6b3e3e6490fc914": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 8300,
+    "latency_ms": 2105.940701999998,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 501,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"order-service deployment introduced regressions causing HTTP failures and latency\", \"service\": \"order-service\", \"category\": \"bad_deploy\", \"confidence\": 0.9, \"evidence_ids\": [\"02204f00-f172-40bd-a4d4-c604e772f835\", \"65711316-d88a-40f9-9ecb-a2d50da9c263\", \"5ac022b2-e1de-4885-a1e8-a3d4e50de638\"], \"reasoning\": \"order-service was deployed at 09:30:16 UTC, immediately preceding the spike in 5xx errors and p95 latency on order-service starting at 09:31:36 UTC. Traces for POST /orders show errors and slow downstream requests correlating with this deployment timeframe.\", \"next_checks\": [\"Review order-service changelog and git diff for version 1.6.7\", \"Inspect order-service container logs for unhandled exceptions during payment-service integration\"]}, {\"title\": \"External payment gateway or upstream dependency slowness causing request timeouts in payment-service\", \"service\": \"payment-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.6, \"evidence_ids\": [\"47ab3eb5-9519-452f-ba15-289e0c460df6\", \"3b5cf19b-d07c-46ad-a9ff-299454452dd4\", \"efb86190-0ab7-4553-ba4f-d3d3f23c0406\"], \"reasoning\": \"payment-service experienced a spike in p95 request latency up to 4.87s and failed upstream calls/5xx errors concurrently with order-service's incident window, pointing to downstream payment gateway issues.\", \"next_checks\": [\"Check payment-service logs for timeouts communicating with payment-gateway-mock\", \"Verify payment gateway status dashboards\"]}]}"
+   }
+  },
+  "a83f2a1f486bc439274cf13cb93f246f126e1f3b3f4824d2e81129a5f365bce3": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 6790,
+    "latency_ms": 1106.7355960000214,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 243,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"order-service is experiencing a high error rate (up to 32.34% 5xx failures) and high p95 latency since an order-service deployment at 09:30 UTC. Traces and metrics indicate that upstream/downstream calls (specifically involving payment-service) are failing or timing out during POST /orders requests.\",\n  \"suspect_services\": [\n    \"order-service\",\n    \"payment-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect error logs on order-service to understand the specific cause of 5xx errors and failures when calling payment-service.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Check payment-service error logs to see if external payment gateway integration or internal exceptions are causing the downstream failures.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

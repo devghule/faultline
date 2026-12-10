@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "33eb6ba2a614f9bf9200b7528430fb30ad7baa074beb7865910348bd3adaee6f": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 6529,
+    "latency_ms": 1614.0176619999947,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 515,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Payment gateway or external payment processing failures causing unhandled internal server errors in payment-service\", \"service\": \"payment-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.85, \"evidence_ids\": [\"b72819d7-65a3-40f3-857f-f916781c92cf\", \"7dfbe23a-c49d-4532-840b-0690c2d3e369\", \"13c653af-1065-44aa-8f53-ff2aec19d2dd\"], \"reasoning\": \"payment-service shows a sharp increase in 5xx errors and unhandled server error logs while processing payments which interact with the external payment-gateway-mock. This causes order-service upstream calls to payment-api to fail as well, since order-service depends on payment-service.\", \"next_checks\": [\"Check payment-service logs for external HTTP client errors or timeouts when contacting the payment gateway\", \"Verify status of payment-gateway-mock\"]}, {\"title\": \"Order-service failing downstream calls to payment-service due to payment processing errors\", \"service\": \"order-service\", \"category\": \"application_errors\", \"confidence\": 0.75, \"evidence_ids\": [\"49458948-7bd5-4ec7-9d51-aa378f6ae76f\", \"13c653af-1065-44aa-8f53-ff2aec19d2dd\", \"7f1f12c9-3674-4b72-8fe9-558054fed47a\"], \"reasoning\": \"order-service error rates spiked concurrently with payment-service errors because order-service calls payment-service to handle order payments. The database latency and request latency for order-service remain normal, indicating the failure is specifically driven by upstream dependency errors rather than internal DB issues.\", \"next_checks\": [\"Inspect order-service error logs around failed requests to payment-api\", \"Check circuit breaker or retry configurations for payment-api calls in order-service\"]}], \"service\": \"payment-service\"}"
+   }
+  },
+  "a11127730410cc48ce0e00b2197ef9e0153d11ac51f21bcd726507d86b3f3bc8": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 5536,
+    "latency_ms": 1231.2886779999985,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 276,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"Since December 4, 2026, payment-service and order-service have been experiencing high 5xx error rates due to unhandled server errors during payment processing. Order-service fails when making upstream calls to payment-api, while inventory-service remains stable despite a recent deployment.\",\n  \"suspect_services\": [\n    \"payment-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Examine unhandled error stack traces in payment-service to identify root cause of 5xx errors.\"\n    },\n    {\n      \"tool\": \"error_traces\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect failing traces in payment-service to see if external payment gateway calls are failing.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Check order-service logs for details on failed downstream calls to payment-api.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

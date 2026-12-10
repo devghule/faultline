@@ -1,0 +1,17 @@
+{
+ "entries": {
+  "0c31fe1c3dd428ece694442b4401d6cd48b9051961f9c340b01083a075be5ff9": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 6650,
+    "latency_ms": 1184.4053959999883,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 285,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"High p95 latency is affecting both order-service and payment-service starting around 2026-12-07T04:45:51Z. Evidence shows that payment-service is experiencing severe slowness in its database operations, which propagates to order-service via upstream calls to payment-api.\",\n  \"suspect_services\": [\n    \"payment-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"metric_window\",\n      \"service\": \"payment-service\",\n      \"metric\": \"db_pool_usage\",\n      \"reason\": \"Check if payment-service database connection pool is exhausted, leading to high database operation latency.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect payment-service logs for database timeout errors or slow query warnings.\"\n    },\n    {\n      \"tool\": \"slow_traces\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Analyze slow traces in payment-service to pinpoint whether specific SQL queries are bottlenecking execution.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

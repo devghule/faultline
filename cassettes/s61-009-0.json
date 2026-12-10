@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "aa8f7c9241d2195e660c95519fa51844d37effbd5435c04c3b819f8f40915cca": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 9821,
+    "latency_ms": 1350.409706999983,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 351,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"payment-service upstream dependency failure\", \"service\": \"payment-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.95, \"evidence_ids\": [\"48e1b083-148c-418f-978d-65b7a470b1ff\", \"11317e2a-a063-43cd-ac0e-f69987161d21\"], \"reasoning\": \"Alerts and metrics show payment-service failing heavily when calling payment-gateway-mock, cascading failures to order-service.\", \"next_checks\": [\"Check payment-gateway-mock status and network connectivity from payment-service\"]}, {\"title\": \"Bad deploy of payment-service\", \"service\": \"payment-service\", \"category\": \"bad_deploy\", \"confidence\": 0.85, \"evidence_ids\": [\"34ec4300-b488-4b74-83b6-efb48a7ac114\", \"11317e2a-a063-43cd-ac0e-f69987161d21\"], \"reasoning\": \"Errors and latency spiked immediately following the deployment of payment-service version 1.0.776.\", \"next_checks\": [\"Review git diff and release notes for payment-service version 1.0.776\", \"Rollback payment-service to version 1.0.0\"]}]}"
+   }
+  },
+  "c68569a548ad46b67f1c1965df8ad752a1fdb5c152e3d8c36803e49dacc1fe01": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 8148,
+    "latency_ms": 1085.2923399999668,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 282,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"payment-service and order-service are experiencing high error rates and increased request latencies starting around 2026-12-07T03:20:21Z, shortly after a deployment of payment-service version 1.0.776. The failures in payment-service stem from failing upstream calls to payment-gateway-mock, which in turn causes order-service requests to fail when calling payment-api.\",\n  \"suspect_services\": [\n    \"payment-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Examine error logs in payment-service to see the exact nature of failures when calling payment-gateway-mock after the 1.0.776 deployment.\"\n    },\n    {\n      \"tool\": \"deploys\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Review details of the payment-service deploy from version 1.0.0 to 1.0.776 to identify potential configuration or code changes.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

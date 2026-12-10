@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "9de84242ff2dd69ed2704afd3e0bfd1a04a3d7a70fedeb7d4a557e34c3a33c64": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 10877,
+    "latency_ms": 1213.2626670000377,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 262,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"External payment gateway failures causing downstream payment and order errors\", \"service\": \"payment-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.95, \"evidence_ids\": [\"512850bf-3005-4c5e-8852-54c213005731\", \"949bebf2-8c09-4761-8887-d1502301307a\", \"ad31f6c8-5498-4228-99a7-2aa9c987fcb1\", \"73726a62-f808-4e7e-ab31-ff316ab5fc4c\"], \"reasoning\": \"payment-service experiences a spike in 5xx errors and failed upstream calls because calls to the external payment-gateway-mock are failing with a high failure ratio, cascading into order-service via upstream call failures.\", \"next_checks\": [\"Check payment-gateway-mock availability and network connectivity from payment-service\"]}]}"
+   }
+  },
+  "aa91d1ca672cc9828968c0c1306ababa9c99889c17dffea5d796d8a9a23f813e": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 8870,
+    "latency_ms": 1985.7346140000232,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 328,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"payment-service and order-service are experiencing high 5xx error rates and elevated latencies since 2026-12-08T10:13:21+00:00. payment-service is failing to reach the external payment gateway, causing cascading upstream failures and errors in order-service.\",\n  \"suspect_services\": [\n    \"payment-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"dependency_calls\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Check failure rates and latency of calls from payment-service to payment-gateway-mock\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect specific error messages related to payment gateway communication failure\"\n    },\n    {\n      \"tool\": \"error_traces\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Trace failing payment requests to identify where the timeout or error occurs\"\n    },\n    {\n      \"tool\": \"metric_window\",\n      \"service\": \"payment-service\",\n      \"metric\": \"upstream_failures\",\n      \"reason\": \"Quantify upstream failures to payment-gateway-mock over time\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

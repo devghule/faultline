@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "17b8f26eb6af624936a015ad1fda7b7be95ebe9bf836f534d30ce330cf75a060": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 6076,
+    "latency_ms": 1261.5581489999954,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 304,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Cache failure / connectivity loss on inventory-cache\", \"service\": \"inventory-service\", \"category\": \"cache_failure\", \"confidence\": 0.85, \"evidence_ids\": [\"7c48815e-c8cd-4edb-9a89-a8d6355629d6\"], \"reasoning\": \"The alert and metrics state that 100% of cache operations fail on inventory-service, leading to increased 5xx errors and falling back to postgres.\", \"next_checks\": [\"Check Redis/inventory-cache connection status and logs\"]}, {\"title\": \"Application error introduced in recent inventory-service deployment\", \"service\": \"inventory-service\", \"category\": \"bad_deploy\", \"confidence\": 0.55, \"evidence_ids\": [\"d0eb8275-ade3-4a95-baf6-d34162225e88\", \"34973925-b9c4-4180-a4b1-51e51dc42c0c\"], \"reasoning\": \"inventory-service was deployed shortly before the incident started, coinciding with error traces in GET /items and POST /orders.\", \"next_checks\": [\"Check inventory-service deployment diff and container logs for startup errors\"]}]}"
+   }
+  },
+  "8be5462c0c01ad9f105ce403389a471df48752c11b3058d51b7ee0861f263663": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 4983,
+    "latency_ms": 1338.5486530000321,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 282,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"An incident on inventory-service started around 2026-12-08T10:35:02Z, reporting that 100% of cache operations are failing. Recent deployments of inventory-service and order-service occurred shortly before the alert fired, and error traces appear for inventory-service and order-service requests.\",\n  \"suspect_services\": [\n    \"inventory-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"inventory-service\",\n      \"metric\": null,\n      \"reason\": \"Check inventory-service logs to see details of the cache connection or operation failures.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Check order-service error logs to identify failures when communicating with downstream inventory-service.\"\n    },\n    {\n      \"tool\": \"deploys\",\n      \"service\": \"inventory-service\",\n      \"metric\": null,\n      \"reason\": \"Review recent inventory-service deployment changes that might have broken cache connectivity.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

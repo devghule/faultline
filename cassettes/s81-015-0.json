@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "94446688934e3591d83f607f09a8a47bc9c9e63fb805edd17366da6d6014615a": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 6487,
+    "latency_ms": 1194.9436319999904,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 295,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"Order-service is experiencing a high error rate and failing upstream calls to payment-api since 2026-12-09T07:02:23+00:00. While payment-service itself reports no 5xx errors or upstream failures, order-service shows increased 5xx errors and failed requests.\",\n  \"suspect_services\": [\n    \"order-service\",\n    \"payment-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Examine order-service error logs to understand the exact nature of the failures when calling payment-api.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Check payment-service logs to see if requests from order-service are failing or rejecting validation.\"\n    },\n    {\n      \"tool\": \"dependency_calls\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect outgoing dependency calls from order-service to payment-api to confirm response status codes and latencies.\"\n    }\n  ]\n}"
+   }
+  },
+  "e1aa63024c6b0f49ea620382882ca5f1475e492ad30793a7852486744db996ab": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 8029,
+    "latency_ms": 2248.707078000052,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 252,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Upstream call timeouts or failures to payment-api\", \"service\": \"order-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.85, \"evidence_ids\": [\"7597678c-99ec-4f9a-a99c-bb6ef00fd7b6\", \"a80559c4-f038-4730-ae50-5d2bfba4f374\", \"67d8344c-81ba-40a9-bf07-911081681db3\"], \"reasoning\": \"order-service experiences a spike in failed upstream calls to payment-api and elevated 5xx error ratios shortly after the deploy of version 1.0.997, whereas payment-service itself shows zero errors and healthy metrics.\", \"next_checks\": [\"Inspect order-service client configuration for payment-api calls and connection timeout settings\", \"Review code changes introduced in order-service version 1.0.997 regarding payment integration\"]}]}"
+   }
+  }
+ },
+ "version": 1
+}

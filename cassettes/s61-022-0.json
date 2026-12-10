@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "16d6955944e5d0b03cb1d3f9bc042c8f90161defe0142f59c66f2b4fad0d5828": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 7762,
+    "latency_ms": 1391.3637879999783,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 424,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Payment service latency regression following recent deployment\", \"service\": \"payment-service\", \"category\": \"latency_regression\", \"confidence\": 0.9, \"evidence_ids\": [\"5fab7cab-1aac-40cd-b176-9c55e7fd6065\", \"f4f46922-d4bb-455e-a534-b93f447644dd\", \"79350169-c6d6-464f-a172-8be0894d69c0\"], \"reasoning\": \"payment-service had a deploy (1.0.776 -> 1.0.779) shortly before p95 request latency spiked to nearly 5 seconds, causing upstream callers like order-service to time out or run slowly when calling payment-api.\", \"next_checks\": [\"Inspect payment-service deployment changelog and recent commit diff for version 1.0.779\", \"Check payment-service external payment gateway timeout configurations and logs\"]}, {\"title\": \"Intermittent payment-service errors causing failed order requests\", \"service\": \"payment-service\", \"category\": \"application_errors\", \"confidence\": 0.75, \"evidence_ids\": [\"c68abd60-52b1-4250-8315-0aea86dc14e2\", \"0ee0e4da-bd85-4ec0-a9af-141b7c9722a5\"], \"reasoning\": \"The 5xx error ratio on payment-service spiked to 1.0 concurrently with the latency spike, resulting in order-service error traces on POST /orders.\", \"next_checks\": [\"Review payment-service error logs for unhandled exceptions during payment gateway calls\"]}]}"
+   }
+  },
+  "e95ac602d4f79fa3deabc4cb00b2dcb20f00784cc3a755a4b87b0d188ab42c33": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 6410,
+    "latency_ms": 1166.1816480000198,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 248,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"Order-service is experiencing high request latency and upstream call delays when calling payment-api since 2026-12-07T05:20:23Z. Payment-service shows elevated request latencies and error ratios around the same time, following a recent deployment of payment-service version 1.0.779.\",\n  \"suspect_services\": [\n    \"order-service\",\n    \"payment-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Check payment-service error logs around the time of the incident and recent deployment to identify why payment gateway calls or internal requests are slow and failing.\"\n    },\n    {\n      \"tool\": \"slow_traces\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect slow traces in payment-service to see if bottlenecks occur when communicating with the external payment gateway or internal database.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}
