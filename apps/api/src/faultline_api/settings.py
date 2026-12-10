@@ -60,13 +60,16 @@ class Settings(BaseSettings):
     # "Authorization: Bearer <token>" acts as the user "chaos-lab". Empty disables it.
     automation_token: SecretStr = SecretStr("")
     # AI investigator (ADR 0008). Providers without a key are skipped.
-    llm_provider_order: str = "gemini,groq,openrouter"
+    llm_provider_order: str = "gemini,groq,github,openrouter"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-2.5-flash"
     groq_api_key: SecretStr = SecretStr("")
     groq_model: str = "llama-3.3-70b-versatile"
     openrouter_api_key: SecretStr = SecretStr("")
     openrouter_model: str = "meta-llama/llama-3.3-70b-instruct:free"
+    github_models_token: SecretStr = SecretStr("")
+    github_model: str = "openai/gpt-4.1-mini"
+    llm_rate_limit_wait_s: float = 120.0
     llm_mode: Literal["live", "record", "replay"] = "live"
     llm_cassette_path: str | None = None
     llm_max_calls_per_run: int = 8
@@ -88,6 +91,8 @@ class Settings(BaseSettings):
             groq_model=self.groq_model,
             openrouter_api_key=self.openrouter_api_key,
             openrouter_model=self.openrouter_model,
+            github_models_token=self.github_models_token,
+            github_model=self.github_model,
             mode=self.llm_mode,
             cassette_path=self.llm_cassette_path,
         )

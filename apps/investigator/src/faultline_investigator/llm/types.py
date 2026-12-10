@@ -64,7 +64,11 @@ class ProviderError(Exception):
 
 
 class RateLimitedError(ProviderError):
-    pass
+    """HTTP 429 or overload. `retry_after` is the provider's hint in seconds, if it sent one."""
+
+    def __init__(self, provider: str, message: str, *, retry_after: float | None = None) -> None:
+        super().__init__(provider, message)
+        self.retry_after = retry_after
 
 
 class Provider(Protocol):

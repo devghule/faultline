@@ -12,12 +12,15 @@ from faultline_investigator.llm import (
     InMemoryCache,
     LLMClient,
     LLMRequest,
+    LLMResponse,
     Message,
 )
 from faultline_investigator.llm.cassette import Cassette, RecordingProvider, ReplayProvider
 from faultline_investigator.llm.config import LLMSettings, build_providers
 from faultline_investigator.llm.fake import FailingProvider, FakeProvider
+from faultline_investigator.llm.pacing import EXHAUSTED_AFTER, PacedProvider
 from faultline_investigator.llm.providers import GeminiProvider, OpenAICompatProvider
+from faultline_investigator.llm.types import RateLimitedError
 
 
 class Answer(BaseModel):
@@ -95,12 +98,15 @@ async def test_record_then_replay(tmp_path: Path) -> None:
 def test_build_providers_skips_missing_keys(tmp_path: Path) -> None:
     client = httpx.AsyncClient()
     assert build_providers(LLMSettings(), client) == []
-    chain = build_providers(LLMSettings(groq_api_key="k", openrouter_api_key="k"), client)
-    assert [p.name for p in chain] == ["groq", "openrouter"]
+    chain = build_providers(
+        LLMSettings(groq_api_key="k", openrouter_api_key="k", github_models_token="t"), client
+    )
+    assert [p.name for p in chain] == ["groq", "github", "openrouter"]
+    assert all(isinstance(p, PacedProvider) for p in chain)
     replay = build_providers(
         LLMSettings(mode="replay", cassette_path=str(tmp_path / "x.json")), client
     )
-    assert [p.name for p in replay] == ["gemini", "groq", "openrouter"]
+    assert [p.name for p in replay] == ["gemini", "groq", "github", "openrouter"]
 
 
 @respx.mock
@@ -141,3 +147,101 @@ async def test_openai_compat_rate_limit_and_format() -> None:
         resp = await client.complete(req())
     assert resp.input_tokens == 4
     assert client.calls[0].error == "groq: rate limited"
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+        self.slept: list[float] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    async def sleep(self, s: float) -> None:
+        self.slept.append(s)
+        self.now += s
+
+
+class Flaky:
+    """Rate limited for the first `limited` calls, then answers."""
+
+    def __init__(self, limited: int, name: str = "p", retry_after: float | None = None) -> None:
+        self.name = name
+        self.model = "m"
+        self.limited = limited
+        self.calls = 0
+        self.retry_after = retry_after
+
+    async def complete(self, request: LLMRequest) -> LLMResponse:
+        self.calls += 1
+        if self.calls <= self.limited:
+            raise RateLimitedError(self.name, "rate limited", retry_after=self.retry_after)
+        return LLMResponse(text='{"value": 4}', provider=self.name, model=self.model)
+
+
+async def test_paced_provider_spaces_calls_and_cools_down_after_429() -> None:
+    clock = FakeClock()
+    inner = Flaky(limited=1, retry_after=30)
+    p = PacedProvider(inner, 5.0, clock=clock, sleep=clock.sleep)
+    with pytest.raises(RateLimitedError):
+        await p.complete(req())
+    assert p.ready_in() == 30
+    with pytest.raises(RateLimitedError, match="cooling down"):
+        await p.complete(req())
+    assert inner.calls == 1  # no request while cooling down
+    clock.now += 30
+    assert (await p.complete(req())).text
+    await p.complete(req())
+    assert clock.slept == [5.0]  # second call waited for the minimum interval
+
+
+async def test_paced_provider_gives_up_for_the_day_after_repeated_429s() -> None:
+    clock = FakeClock()
+    p = PacedProvider(Flaky(limited=99), 1.0, cooldown_s=10, clock=clock, sleep=clock.sleep)
+    for _ in range(EXHAUSTED_AFTER):
+        with pytest.raises(RateLimitedError):
+            await p.complete(req())
+        clock.now += 10
+    assert p.exhausted
+    assert p.ready_in() == float("inf")
+
+
+async def test_client_waits_when_every_provider_is_rate_limited() -> None:
+    clock = FakeClock()
+    a, b = Flaky(limited=1, name="a", retry_after=20), Flaky(limited=2, name="b")
+    client = LLMClient([a, b], rate_limit_wait_s=120, sleep=clock.sleep)
+    out, resp = await client.structured(req(), Answer)
+    assert out.value == 4
+    assert resp.provider == "a"
+    assert clock.slept == [20]
+
+
+async def test_client_does_not_wait_by_default_or_for_other_errors() -> None:
+    clock = FakeClock()
+    client = LLMClient([Flaky(limited=1)], sleep=clock.sleep)
+    with pytest.raises(AllProvidersFailedError):
+        await client.complete(req())
+    client = LLMClient([FailingProvider("x")], rate_limit_wait_s=120, sleep=clock.sleep)
+    with pytest.raises(AllProvidersFailedError):
+        await client.complete(req())
+    assert clock.slept == []
+
+
+@respx.mock
+async def test_retry_after_is_read_from_429s() -> None:
+    respx.post("https://x/v1/chat/completions").mock(
+        return_value=httpx.Response(429, headers={"retry-after": "12"})
+    )
+    respx.post("https://generativelanguage.googleapis.com/v1beta/models/g:generateContent").mock(
+        return_value=httpx.Response(
+            429,
+            json={"error": {"details": [{"@type": "RetryInfo", "retryDelay": "41s"}]}},
+        )
+    )
+    async with httpx.AsyncClient() as http:
+        with pytest.raises(RateLimitedError) as compat:
+            await OpenAICompatProvider("groq", "https://x/v1", "k", "m", http).complete(req())
+        with pytest.raises(RateLimitedError) as gemini:
+            await GeminiProvider("k", "g", http).complete(req())
+    assert compat.value.retry_after == 12
+    assert gemini.value.retry_after == 41

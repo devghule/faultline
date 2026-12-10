@@ -14,9 +14,33 @@ from faultline_investigator.llm.types import (
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
 
 
+def _retry_after(resp: httpx.Response) -> float | None:
+    """Seconds to wait from Retry-After (or Gemini's RetryInfo), if the provider says."""
+    header = resp.headers.get("retry-after")
+    if header:
+        try:
+            return max(0.0, float(header))
+        except ValueError:
+            pass
+    try:
+        details = resp.json().get("error", {}).get("details", [])
+    except ValueError:
+        return None
+    for d in details if isinstance(details, list) else []:
+        delay = d.get("retryDelay") if isinstance(d, dict) else None
+        if isinstance(delay, str) and delay.endswith("s"):
+            try:
+                return max(0.0, float(delay[:-1]))
+            except ValueError:
+                pass
+    return None
+
+
 def _raise_for(provider: str, resp: httpx.Response) -> None:
     if resp.status_code == 429:
-        raise RateLimitedError(provider, "rate limited")
+        raise RateLimitedError(provider, "rate limited", retry_after=_retry_after(resp))
+    if resp.status_code in (502, 503, 504):
+        raise RateLimitedError(provider, f"overloaded ({resp.status_code})")
     if resp.status_code in (401, 403):
         raise ProviderError(provider, f"auth failed ({resp.status_code})")
     if resp.status_code >= 400:
@@ -76,7 +100,7 @@ class GeminiProvider:
 
 
 class OpenAICompatProvider:
-    """Groq and OpenRouter both speak the OpenAI chat-completions format."""
+    """Groq, OpenRouter and GitHub Models speak the OpenAI chat-completions format."""
 
     def __init__(
         self, name: str, base_url: str, api_key: str, model: str, client: httpx.AsyncClient

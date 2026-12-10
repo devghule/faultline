@@ -72,9 +72,13 @@ def score(golden: Golden, result: InvestigationResult, known_ids: set[str]) -> S
     )
 
 
-async def run_golden(golden: Golden, providers: list[Provider]) -> Score:
+async def run_golden(
+    golden: Golden, providers: list[Provider], *, rate_limit_wait_s: float = 0.0
+) -> Score:
     tools = FrozenTools(golden)
-    client = LLMClient(providers, budget=Budget(max_daily_tokens=10**9))
+    client = LLMClient(
+        providers, budget=Budget(max_daily_tokens=10**9), rate_limit_wait_s=rate_limit_wait_s
+    )
     result = await Investigator(client, tools).run(golden.context)
     known = {e.id for e in golden.context.evidence} | {
         e.id for r in golden.tool_results for e in r.evidence
@@ -199,3 +203,31 @@ class Report:
 
 def cassette_path(cassettes: Path, golden: Golden) -> Path:
     return cassettes / f"{golden.name}.json"
+
+
+def provider_failure(s: Score) -> bool:
+    """The run hit provider limits or outages, so it says nothing about the AI."""
+    return bool(s.error) and (
+        "all providers failed" in (s.error or "") or "no provider configured" in (s.error or "")
+    )
+
+
+def recording_order(goldens: list[Golden]) -> list[Golden]:
+    """Synthetic goldens first, then captures interleaved across faults.
+
+    Any prefix is a balanced sample, so a run that records only N new goldens still
+    covers every fault. The order is stable across runs (sorted by a hash of the name).
+    """
+    import hashlib
+    from itertools import zip_longest
+
+    def key(g: Golden) -> str:
+        return hashlib.sha256(g.name.encode()).hexdigest()
+
+    synthetic = sorted((g for g in goldens if g.source == "synthetic"), key=key)
+    by_fault: dict[str, list[Golden]] = {}
+    for g in sorted((g for g in goldens if g.source != "synthetic"), key=key):
+        by_fault.setdefault(g.fault, []).append(g)
+    lanes = [by_fault[f] for f in sorted(by_fault)]
+    mixed = [g for row in zip_longest(*lanes) for g in row if g is not None]
+    return synthetic + mixed
