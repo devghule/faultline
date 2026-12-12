@@ -5,7 +5,7 @@ and a ClusterIP Service for its ports.
   include "lib.app" (dict "root" $ "name" "order-service" "app" $values)
 
 app fields: image, command, args, ports [{name, port}], env {K: V}, secretEnv [secret names],
-probe {path, port} or {exec}, initContainers [raw], volumes [{name, configMap|secret, mountPath, subPath?}],
+probe {path, port, readyPath?} or {exec}, initContainers [raw], volumes [{name, configMap|secret, mountPath, subPath?}],
 serviceAccount, storage {size, mountPath}, rollout {analysisTemplate, version, pause}, resources, replicas, podLabels, securityContext, serviceAliases.
 */}}
 {{- define "lib.labels" -}}
@@ -116,7 +116,7 @@ spec:
               command: {{- toYaml .exec | nindent 16 }}
             {{- else }}
             httpGet:
-              path: {{ .path }}
+              path: {{ .readyPath | default .path }}
               port: {{ .port }}
             {{- end }}
             periodSeconds: 5

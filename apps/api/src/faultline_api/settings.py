@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     investigation_stale_after_s: int = Field(default=900, ge=60)
     # Nightly retention: finished queue jobs, LLM cache, raw evidence of long-resolved incidents.
     # Live-update streams per API process (all share one Postgres LISTEN connection).
+    # Automatic investigations (opened/grew) per incident, and the minimum gap between them.
+    # Manual re-runs are never capped. Protects the daily LLM budget from flapping incidents.
+    auto_investigations_per_incident: int = Field(default=3, ge=0)
+    auto_investigation_gap_s: int = Field(default=600, ge=0)
     sse_max_clients: int = Field(default=100, ge=1)
     # Size of the database volume, for the "database filling up" alert (Helm: storage.db).
     db_volume_bytes: int = Field(default=2 * 1024**3, ge=1)

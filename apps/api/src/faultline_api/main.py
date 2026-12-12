@@ -1,5 +1,6 @@
 """FastAPI application factory."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -8,6 +9,8 @@ from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from faultline_api import __version__
@@ -49,6 +52,18 @@ def create_app() -> FastAPI:
     def healthz() -> Health:
         """Liveness: the process is up."""
         return Health(status="ok", version=__version__, env=settings.app_env)
+
+    @app.get("/readyz", tags=["ops"])
+    async def readyz(
+        session: Annotated[AsyncSession, Depends(get_session)],
+    ) -> PlainTextResponse:
+        """Readiness: the database answers. Liveness stays /healthz, so a database outage
+        takes pods out of the Service instead of restarting them."""
+        try:
+            await asyncio.wait_for(session.execute(text("SELECT 1")), timeout=2)
+        except (TimeoutError, SQLAlchemyError):
+            return PlainTextResponse("database unavailable", status_code=503)
+        return PlainTextResponse("ready")
 
     @app.get("/metrics", tags=["ops"], include_in_schema=False)
     async def metrics(

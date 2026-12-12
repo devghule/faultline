@@ -11,7 +11,8 @@ from datetime import UTC, datetime, timedelta
 import httpx
 from procrastinate import App, PsycopgConnector
 from procrastinate.exceptions import AlreadyEnqueued
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from faultline_api.db import get_sessionmaker
 from faultline_api.evidence import EvidenceCollector, store, window_for
@@ -78,10 +79,9 @@ async def defer_evidence(incident_id: uuid.UUID) -> None:
 
 async def on_incident_changed(incident_id: uuid.UUID, trigger: str = "grew") -> None:
     """An incident opened or gained a service: refresh evidence and investigate."""
-    if settings.investigate_automatically:
-        await request_investigation(incident_id, trigger)
-    else:
-        await defer_evidence(incident_id)
+    if settings.investigate_automatically and await request_investigation(incident_id, trigger):
+        return  # the investigation collects fresh evidence first
+    await defer_evidence(incident_id)
 
 
 async def request_investigation(
@@ -100,10 +100,29 @@ async def request_investigation(
         )
         if pending is not None:
             return None
+        if trigger != "manual" and not await _automatic_run_allowed(session, incident_id):
+            log.info("incident %s: automatic investigation capped", incident_id)
+            return None
         inv = await create_investigation(session, incident_id, trigger, requested_by)
         investigation_id = inv.id
     await investigate_task.defer_async(investigation_id=str(investigation_id))
     return investigation_id
+
+
+async def _automatic_run_allowed(session: AsyncSession, incident_id: uuid.UUID) -> bool:
+    """At most N automatic runs per incident, spaced at least the configured gap apart."""
+    row = (
+        await session.execute(
+            select(func.count(), func.max(Investigation.created_at)).where(
+                Investigation.incident_id == incident_id, Investigation.trigger != "manual"
+            )
+        )
+    ).one()
+    count, last = row
+    if count >= settings.auto_investigations_per_incident:
+        return False
+    gap = timedelta(seconds=settings.auto_investigation_gap_s)
+    return last is None or datetime.now(UTC) - last >= gap
 
 
 @app.task(name="investigate", queue="investigate", retry=0)
