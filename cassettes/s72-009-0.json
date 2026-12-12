@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "ad07947596bc03f39743fb40c0b48e892153bc2c21ffc649b137437b30bf3c62": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 9190,
+    "latency_ms": 1651.3072399999942,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 449,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Payment gateway communication failures or regression introduced in payment-service deployment\", \"service\": \"payment-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.9, \"evidence_ids\": [\"01edf0d9-2f20-487e-ad40-543a560bce65\", \"70948934-a3e6-428c-909a-074f2647f088\", \"a5b3d9cf-f664-47a4-adac-9762cc7ea21f\"], \"reasoning\": \"A deploy of payment-service occurred shortly before errors surged, and payment-service shows high failed upstream calls to payment-gateway-mock alongside a 100% 5xx error ratio spike.\", \"next_checks\": [\"Inspect payment-service logs for calls to payment-gateway-mock\", \"Verify external payment gateway status and network connectivity\"]}, {\"title\": \"Cascading failures on order-service due to payment-service degradation\", \"service\": \"order-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.8, \"evidence_ids\": [\"cab8839b-a3aa-45cd-8393-a2331933c209\", \"c19b8bdc-68e5-4c8c-8b3e-5aefaf8b5370\", \"244ba93f-6ad5-4e04-af6c-ca8a2ea43790\"], \"reasoning\": \"order-service depends on payment-service via payment-api and is experiencing failed upstream calls, increased latency, and a rising 5xx error ratio as a direct consequence of payment-service failures.\", \"next_checks\": [\"Check order-service circuit breaker or timeout configurations for calls to payment-api\"]}]}"
+   }
+  },
+  "fbe455e111f8581e6e723035427717634c0fc1e24b8601a1973df94bc5e6a884": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 7648,
+    "latency_ms": 1134.9949369999877,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 249,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"High error rates and upstream call failures started on payment-service and order-service around 08:16 UTC on December 8, 2026, coinciding with a recent payment-service deployment. Payment-service is experiencing high failure rates communicating with the external payment gateway, causing cascading 5xx errors and increased latency on order-service.\",\n  \"suspect_services\": [\n    \"payment-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect error logs on payment-service to identify root causes for payment-gateway-mock failures following the 1.0.729 deployment.\"\n    },\n    {\n      \"tool\": \"error_traces\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Examine payment-service error traces to pinpoint where calls to payment-api or payment-gateway-mock are failing.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

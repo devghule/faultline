@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "b0f2989cafa25c4f257b6a83e7afa5240bc3f08d924d5364dd9732db74be1d42": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 5021,
+    "latency_ms": 1519.6388660000082,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 445,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Cache failure in inventory-service due to underlying connectivity or configuration issue\", \"service\": \"inventory-service\", \"category\": \"cache_failure\", \"confidence\": 0.85, \"evidence_ids\": [\"b68acfce-cc4a-40e9-ac51-68402ab1b519\", \"e28d0a49-9ce8-4e1a-8429-34eb25924bc2\"], \"reasoning\": \"The alert and summary explicitly state that 100% of cache operations are failing on inventory-service. However, inventory-service itself exhibits zero 5xx errors and stable request/database latencies, suggesting fallback behavior or a broken connection specifically to the Redis cache (inventory-cache).\", \"next_checks\": [\"Check Redis cluster reachability and logs from inventory-service\"]}, {\"title\": \"Regression introduced in order-service deployment causing HTTP errors on POST /orders\", \"service\": \"order-service\", \"category\": \"bad_deploy\", \"confidence\": 0.75, \"evidence_ids\": [\"bd5612b4-a9c7-4b23-8206-92c3899b9924\", \"c686bff0-8a15-4d41-aabd-b6e941aac7eb\", \"d1b5ff39-17eb-4197-bd62-419021e404ee\"], \"reasoning\": \"order-service experienced a spike in 5xx error ratios (up to 51%) shortly following the deployment of version 1.0.979 at 09:32:13, as seen in the trace samples and error metrics.\", \"next_checks\": [\"Inspect order-service application logs for unhandled exceptions around the time of the 1.0.979 deployment\"]}]}"
+   }
+  },
+  "e183addaf9483bd2f65343fddd3f00dfc103c3d67d8b4bcef796457c0e267fd4": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 4053,
+    "latency_ms": 1328.9209780000135,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 289,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"inventory-service is experiencing a total cache failure since 2026-12-09T09:42:02Z, affecting 100% of its cache operations. Concurrently, order-service has seen an increase in 5xx error ratios starting around the time of its recent deployments.\",\n  \"suspect_services\": [\n    \"inventory-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"inventory-service\",\n      \"metric\": null,\n      \"reason\": \"Examine inventory-service logs to determine why cache operations are failing 100%.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Check order-service error logs to understand the root cause of failures on POST /orders.\"\n    },\n    {\n      \"tool\": \"dependency_calls\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Check outgoing calls from order-service to inventory-service and payment-service to see if downstream dependencies are failing.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

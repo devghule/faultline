@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "31a0101ac921b284c06bbb5f338f49c4fdb86d063fec4f82784f828b16bf0eac": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 4371,
+    "latency_ms": 1785.6775690000006,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 513,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Slow message processing in notification-worker causing queue backlog\",\n      \"service\": \"notification-worker\",\n      \"category\": \"capacity\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"6bc7e733-83dd-4c3a-a715-4e852b74b721\",\n        \"4782cf8f-4b47-4fc0-a89e-3f00ae78cd60\"\n      ],\n      \"reasoning\": \"Trace samples for notification-worker show significantly long durations (~23 seconds per trace), which severely limits message consumption rate and leads to the reported queue backlog on 'notifications.order-placed'.\",\n      \"next_checks\": [\n        \"Inspect notification-worker logs and dependencies (such as external notification APIs or database calls)\",\n        \"Check worker resource utilization and concurrency limits\"\n      ]\n    },\n    {\n      \"title\": \"Transient latency and error spike in order-service following recent deployment\",\n      \"service\": \"order-service\",\n      \"category\": \"bad_deploy\",\n      \"confidence\": 0.65,\n      \"evidence_ids\": [\n        \"a978f926-f7d0-497d-b8c9-98f4836b1498\",\n        \"b832752c-eff8-4d4b-902a-e316468292b7\",\n        \"b44beef8-24d3-4b00-b7b7-f27c8dae3445\"\n      ],\n      \"reasoning\": \"order-service experienced a temporary surge in 5xx errors and increased p95 latency shortly after deployments occurred, although current metrics have since recovered to baseline.\",\n      \"next_checks\": [\n        \"Review order-service error logs around the time of the deployment to identify root exception types\",\n        \"Verify health of downstream dependencies called by order-service (inventory-service and payment-service)\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "dd930f5a198782118bcb87626ea7faeabb12a1bd86a888c271d03096963d93b1": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 3556,
+    "latency_ms": 944.1152400000021,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 204,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"Notification-worker is experiencing a queue backlog on notifications.order-placed due to slow message processing. Order-service also experienced elevated error rates and latency earlier following recent deployments.\",\n  \"suspect_services\": [\n    \"notification-worker\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"notification-worker\",\n      \"metric\": null,\n      \"reason\": \"Inspect error logs on notification-worker to determine why message processing is taking over 23 seconds per task.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Check recent error logs on order-service to understand the root cause of the error spikes and failed upstream/downstream calls.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

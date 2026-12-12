@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "33d4541a3597c1413c236a8a6f63537a1faced1d88f1bf15ab0a4178bcb1468a": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 5513,
+    "latency_ms": 1956.2425670000039,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 510,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Internal application errors during order processing in order-service\", \"service\": \"order-service\", \"category\": \"application_errors\", \"confidence\": 0.85, \"evidence_ids\": [\"e158cbac-4f5d-4193-b12d-89496f6bd55b\", \"d0e26d44-eb64-4bdd-9365-e694c87e3466\", \"9721407f-8c60-43b7-bd56-04fa99468e98\"], \"reasoning\": \"The 5xx error ratio on order-service jumped from 0 to over 30-40% right around the start of the incident. Logs clearly indicate unhandled errors and internal server errors occurring while processing POST /orders requests. Traces capture failing requests within order-service itself, while downstream dependencies like inventory-service show normal latencies and request rates.\", \"next_checks\": [\"Inspect order-service application logs for stack traces associated with the unhandled internal server errors during POST /orders.\"]}, {\"title\": \"Downstream latency from payment-service (payment-api)\", \"service\": \"payment-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.6, \"evidence_ids\": [\"8feff5e7-e3ec-4ef9-a413-152f9dd6aae7\", \"2007b7c7-ab04-4f22-8813-b0f7418d2acc\", \"ab97efe6-1898-4a35-843e-210d62124b32\"], \"reasoning\": \"order-service makes calls to payment-api with a p95 latency of ~238ms, and slow traces show requests taking up to 847ms. If payment-service or the external gateway is slow or timing out, it may cause unhandled exceptions or timeouts in order-service.\", \"next_checks\": [\"Check payment-service logs and external payment gateway connectivity/latency metrics.\"]}], \"service\": \"order-service\"}"
+   }
+  },
+  "345083ba6eeaff55062b31dfd98160cf037a63a9881312a43dd41db22b5879d2": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 4433,
+    "latency_ms": 1303.9332099999967,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 367,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"An incident on order-service began around 2026-12-09T05:00:36 UTC where the 5xx error ratio rose sharply and is currently hovering around 31% to 41%. Logs show unhandled errors while processing requests for POST /orders, and traces indicate calls being made to downstream payment-service.\",\n  \"suspect_services\": [\n    \"order-service\",\n    \"payment-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Check payment-service logs to see if order-service requests are failing due to payment errors or communication issues.\"\n    },\n    {\n      \"tool\": \"metric_window\",\n      \"service\": \"payment-service\",\n      \"metric\": \"error_ratio\",\n      \"reason\": \"Inspect payment-service error rates to determine if payment processing failures are cascading back to order-service.\"\n    },\n    {\n      \"tool\": \"error_traces\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Examine order-service error traces to pinpoint which downstream dependency or internal logic is causing unhandled exceptions on POST /orders.\"\n    },\n    {\n      \"tool\": \"dependency_calls\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Verify call success rates and latencies from order-service to payment-service and inventory-service.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

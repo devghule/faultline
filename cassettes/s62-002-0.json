@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "0ddef79b7013a19094106399fcbcd7b5043f81876ff7eed654b704063b0ad403": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 4849,
+    "latency_ms": 1721.584656999994,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 504,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Memory leak leading to growing resident memory in payment-service\",\n      \"service\": \"payment-service\",\n      \"category\": \"resource_exhaustion\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"6c95c954-eb1d-4938-aa96-5a7aec83fd61\",\n        \"28198a20-eb5e-4df4-a634-affa651c75c0\"\n      ],\n      \"reasoning\": \"The alert and summary explicitly state that payment-service resident memory keeps growing, accompanied by intermittent latency spikes in request processing as seen in p95 request latency and slow traces. The lack of 5xx errors argues against outright crashes or unhandled exceptions, pointing instead to a gradual resource accumulation.\",\n      \"next_checks\": [\n        \"Inspect payment-service heap or memory profile to identify leaking objects or unclosed allocations.\",\n        \"Check garbage collection frequency and pause times for payment-service.\"\n      ]\n    },\n    {\n      \"title\": \"External payment gateway latency causing request accumulation and memory retention\",\n      \"service\": \"payment-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.55,\n      \"evidence_ids\": [\n        \"808b7c3c-91d5-4668-a5ab-900cc23833d6\",\n        \"de7767c1-6e4f-4fd4-a110-0c3ca96c2af6\"\n      ],\n      \"reasoning\": \"Slow traces show requests taking upwards of 1.7 seconds, which corresponds to calls made to the external payment gateway. Slow downstream responses can cause connections, threads, or pending requests to accumulate in memory, contributing to the resident memory growth alert.\",\n      \"next_checks\": [\n        \"Review outbound HTTP client metrics and connection pool usage in payment-service towards the payment-gateway-mock.\",\n        \"Check timeout configurations on external HTTP calls.\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "346a6c482a36902086f1be2191917a9a2aeeb850c729c8f1769ff4ea082b500b": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 3949,
+    "latency_ms": 1053.389186000004,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 247,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"An alert is firing indicating that resident memory on payment-service keeps growing since 2026-12-07T02:20:51. Trace samples also show slow POST /orders requests traversing through order-service and payment-service, but overall error ratios remain at zero for both services.\",\n  \"suspect_services\": [\n    \"payment-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Check payment-service error logs for any out-of-memory warnings, unclosed resource leaks, or repetitive error handling that could explain the growing resident memory.\"\n    },\n    {\n      \"tool\": \"slow_traces\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect slow traces in payment-service to identify which downstream calls or internal operations are causing request latencies exceeding 1.6 seconds.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

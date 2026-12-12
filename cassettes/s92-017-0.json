@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "2605cdade93297f5f6817c61d4702f0108c30398a203f5967e43f90b02345ddd": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 4343,
+    "latency_ms": 1797.4478080000154,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 592,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Slow message consumption and processing in notification-worker causing queue backlog\",\n      \"service\": \"notification-worker\",\n      \"category\": \"queue_backlog\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"f7dce73b-e0db-4752-81a5-1b9c11c53b16\",\n        \"ca1489e5-8810-422a-8f6a-4f0e303669b2\",\n        \"79987c4b-ed75-44cf-b26a-2e1486addaa9\"\n      ],\n      \"reasoning\": \"The alert specifies a queue backlog on notification-worker with messages waiting in notifications.order-placed. Slow trace samples for notification-worker show durations around 23 seconds per task, explaining why messages accumulate in the queue faster than they can be processed.\",\n      \"next_checks\": [\n        \"Inspect notification-worker logs and internal span timings to identify what external service or DB query is taking ~23 seconds.\",\n        \"Check worker resource utilization (CPU/memory/network limits).\"\n      ]\n    },\n    {\n      \"title\": \"Intermittent upstream dependency slowness or failure affecting order-service requests\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.6,\n      \"evidence_ids\": [\n        \"9d364d5e-7cdb-4144-a7af-849dc2f4d64c\",\n        \"a9185461-fe96-4beb-954c-27a6eb1cc5c5\",\n        \"757cbc3c-6c2f-4c98-bd4a-741375d3da53\"\n      ],\n      \"reasoning\": \"order-service experienced transient spikes in p95 request latency up to ~5s, elevated error ratios, and failed upstream calls, although database operation latency remained normal. This points to external service calls (such as payment-service or inventory-service) as the bottleneck.\",\n      \"next_checks\": [\n        \"Check payment-service and inventory-service error rates, latency metrics, and logs during the incident window.\",\n        \"Verify network connectivity between order-service and payment-api.\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "65166ae8cd1aa2518a12ba37b6631aeb40b7672909e4237188dad4a9c5bb574c": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 3487,
+    "latency_ms": 963.4647710000195,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 215,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"An incident is active on notification-worker due to a queue backlog of messages waiting in notifications.order-placed, with slow traces showing prolonged processing times. Meanwhile, order-service experienced elevated error ratios and request latencies around the same time.\",\n  \"suspect_services\": [\n    \"notification-worker\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"notification-worker\",\n      \"metric\": null,\n      \"reason\": \"Check error logs on notification-worker to see why processing order placement messages is taking over 23 seconds.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect error logs on order-service to understand the cause of the 5xx errors and failed upstream calls.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

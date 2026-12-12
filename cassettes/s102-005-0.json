@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "0a8e609df7befaab30f5b0d3912b440a4bb66d8554d4bef4b3ad838fdb5c5d00": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 5338,
+    "latency_ms": 1194.3366460000107,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 288,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Regression introduced in payment-service deployment causing upstream call failures from order-service\",\n      \"service\": \"payment-service\",\n      \"category\": \"bad_deploy\",\n      \"confidence\": 0.9,\n      \"evidence_ids\": [\n        \"5b1498e5-58ef-4ef5-a804-682d538105e5\",\n        \"c1def69a-345f-4fec-ada8-f698310fc45c\",\n        \"28e5b232-0c8a-4211-9c2e-44cdbf2e09f0\"\n      ],\n      \"reasoning\": \"A deployment of payment-service occurred shortly before errors started surfacing, and order-service began experiencing high failed upstream calls and 5xx error ratios targeting payment-api.\",\n      \"next_checks\": [\n        \"Inspect payment-service application logs for errors or panics following version 1.0.398 deployment\",\n        \"Check recent changes in payment-service endpoints called by order-service\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "25c48c780fbb8d0747592f771f16ed4d0eb101a428acb8616709e0f21f33863a": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 4554,
+    "latency_ms": 1165.758325000013,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 280,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"Order-service is experiencing a high error rate and failing upstream calls to payment-api since 2026-12-11T11:05:23Z, shortly after a deployment of payment-service version 1.0.398.\",\n  \"suspect_services\": [\n    \"order-service\",\n    \"payment-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"metric_window\",\n      \"service\": \"payment-service\",\n      \"metric\": \"error_ratio\",\n      \"reason\": \"Check if payment-service is returning errors following the 1.0.398 deploy.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Examine payment-service error logs to see why calls from order-service are failing.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect order-service error logs to identify the exact exception or status code returned by payment-api.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

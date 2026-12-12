@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "2e3be8d5ac4a860f29b55986f705ca0a14aa4f3cd5a36a1fe1ecb94e42fbea57": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 1525,
+    "latency_ms": 1148.3775239999973,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 304,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"Payment-service is experiencing a total failure of calls to the external payment gateway (payment-gateway-mock) since 2026-12-04T10:00:00+00:00. This is causing gateway calls to abort after 5000ms, resulting in high p95 request latency of 5.0 seconds and upstream call failures affecting order-service.\",\n  \"suspect_services\": [\n    \"payment-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Check if order-service is encountering cascading errors due to the payment-service gateway failures.\"\n    },\n    {\n      \"tool\": \"metric_window\",\n      \"service\": \"order-service\",\n      \"metric\": \"error_ratio\",\n      \"reason\": \"Determine the impact of payment-service failures on order-service error rates.\"\n    },\n    {\n      \"tool\": \"dependency_calls\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect outgoing dependency call metrics and error rates from payment-service to payment-gateway-mock.\"\n    }\n  ]\n}"
+   }
+  },
+  "f462458307062d2d6ff404d39967b09232c4f62630e0fc05ce579382a22097c8": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 2047,
+    "latency_ms": 1144.409687999996,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 333,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"External payment gateway failure\",\n      \"service\": \"payment-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.95,\n      \"evidence_ids\": [\n        \"cb3dc77c-3b73-53a5-862c-f97c69be729e\",\n        \"6f01c0d0-29d0-58f2-a752-3db91e4ebfc3\",\n        \"b1d7c6b4-862c-501b-bd87-d46ec9bc9b4b\",\n        \"0fb27647-3c36-5116-b51a-e14b3c284a87\"\n      ],\n      \"reasoning\": \"100% of calls from payment-service to the external payment-gateway-mock are failing with requests timing out and aborting after 5000ms. Database operation latency remains completely normal at 0.004s, pointing specifically to the external upstream dependency.\",\n      \"next_checks\": [\n        \"Check status page or connectivity to payment-gateway-mock from payment-service\",\n        \"Inspect payment-service outgoing HTTP client timeout and retry configurations\"\n      ]\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

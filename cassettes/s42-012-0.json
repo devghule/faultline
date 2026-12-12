@@ -1,0 +1,41 @@
+{
+ "entries": {
+  "5b54b236acfc38bf28a2035c4d58a0bcf6dde20e79e34092ee93de4fd25ad726": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 5639,
+    "latency_ms": 1987.798908000002,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 555,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Cache failure in inventory-service disrupting cache operations and causing request slowdowns\",\n      \"service\": \"inventory-service\",\n      \"category\": \"cache_failure\",\n      \"confidence\": 0.85,\n      -evidence_ids: [\"efee4fec-8bb3-4dec-a674-6d751116cc9c\", \"c176ad4d-393a-40cd-8e5f-26ab531be66b\"],\n      \"reasoning\": \"The CacheUnavailable alert explicitly indicates that 100% of cache operations on inventory-service are failing. The recent deployment of inventory-service (version 1.0.15) immediately precedes the system degradation and subsequent order-service errors, suggesting a regression or bad configuration related to cache connectivity (Redis at inventory-cache).\",\n      \"next_checks\": [\n        \"Check inventory-service container logs for Redis connection errors or authentication failures\",\n        \"Verify connectivity and health status of the inventory-cache Redis instance\"\n      ]\n    },\n    {\n      \"title\": \"Upstream dependency failures and error rate spikes in order-service due to inventory-service degradation\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.7,\n      \"evidence_ids\": [\"0cdb5ce9-75cc-4f92-a56c-8904388e4ff3\", \"b09a87c3-01db-4dc6-ab56-e890001c2ad1\", \"c90db232-723a-4e8a-b82e-ef03b2ce8f3b\"],\n      \"reasoning\": \"order-service experiences a surge in 5xx error rates (up to 56%) and high p95 latencies corresponding to slow traces on POST /orders. Since order-service calls inventory-service synchronously to complete orders, failures or latency in inventory-service cascade directly into order-service errors.\",\n      \"next_checks\": [\n        \"Inspect order-service traces to verify if failed calls correlate specifically with inventory-service timeouts\",\n        \"Review order-service error logs for unhandled exceptions during downstream HTTP calls\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "75f51d496e199ff9e1ecbdd9b84dd70c0961fcd56c525a14b13a00fab9041bed": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 6233,
+    "latency_ms": 1466.3898809999978,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 573,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Cache failure in inventory-service disrupting cache operations and causing request slowdowns\",\n      \"service\": \"inventory-service\",\n      \"category\": \"cache_failure\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"efee4fec-8bb3-4dec-a674-6d751116cc9c\",\n        \"c176ad4d-393a-40cd-8e5f-26ab531be66b\"\n      ],\n      \"reasoning\": \"The CacheUnavailable alert explicitly indicates that 100% of cache operations on inventory-service are failing. The recent deployment of inventory-service (version 1.0.15) immediately precedes the system degradation and subsequent order-service errors, suggesting a regression or bad configuration related to cache connectivity (Redis at inventory-cache).\",\n      \"next_checks\": [\n        \"Check inventory-service container logs for Redis connection errors or authentication failures\",\n        \"Verify connectivity and health status of the inventory-cache Redis instance\"\n      ]\n    },\n    {\n      \"title\": \"Upstream dependency failures and error rate spikes in order-service due to inventory-service degradation\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.7,\n      \"evidence_ids\": [\n        \"0cdb5ce9-75cc-4f92-a56c-8904388e4ff3\",\n        \"b09a87c3-01db-4dc6-ab56-e890001c2ad1\",\n        \"c90db232-723a-4e8a-b82e-ef03b2ce8f3b\"\n      ],\n      \"reasoning\": \"order-service experiences a surge in 5xx error rates (up to 56%) and high p95 latencies corresponding to slow traces on POST /orders. Since order-service calls inventory-service synchronously to complete orders, failures or latency in inventory-service cascade directly into order-service errors.\",\n      \"next_checks\": [\n        \"Inspect order-service traces to verify if failed calls correlate specifically with inventory-service timeouts\",\n        \"Review order-service error logs for unhandled exceptions during downstream HTTP calls\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "dbdd31c024b700e4818a4438a26b5cae183ea08a485d18da30c87678f0aa4110": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 4611,
+    "latency_ms": 1059.1920340000343,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 234,
+    "provider": "gemini",
+    "text": "{\"summary\": \"An incident started around 2026-12-05T04:28:17Z where inventory-service experienced complete cache failures (100% of cache operations failing). Concurrently, order-service is showing elevated error rates (up to 56%) and slow traces on POST /orders following recent deployments of both services.\",\n  \"suspect_services\": [\n    \"inventory-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"inventory-service\",\n      \"metric\": null,\n      \"reason\": \"Examine error logs on inventory-service to determine why cache operations are failing completely.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Examine error logs on order-service to understand the cause of the 5xx responses on POST /orders.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}
