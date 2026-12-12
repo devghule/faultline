@@ -2,7 +2,9 @@
 # Writes the cluster's SOPS-encrypted Secrets (ADR 0010). Plaintext never touches the repo.
 #   bash scripts/cluster/make-secrets.sh [.env]
 # Reads from .env: GITHUB_OAUTH_CLIENT_ID, GITHUB_OAUTH_CLIENT_SECRET, ALLOWED_GITHUB_LOGINS,
-# GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, DUCKDNS_TOKEN, DUCKDNS_DOMAIN.
+# GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, DUCKDNS_TOKEN, DUCKDNS_DOMAIN,
+# ALERTMANAGER_TELEGRAM_BOT_TOKEN, ALERTMANAGER_TELEGRAM_CHAT_ID, ALERTMANAGER_HEALTHCHECKS_PING_URL,
+# BACKUP_S3_ACCESS_KEY_ID, BACKUP_S3_SECRET_ACCESS_KEY (terraform output backup_credentials).
 # Generates random DB passwords, session secret, webhook and chaos tokens, Grafana password.
 # Needs: sops, age (age-keygen), openssl.
 set -euo pipefail
@@ -77,6 +79,13 @@ secret observability observability observability-secrets <<EOT
 GF_SECURITY_ADMIN_USER=$grafana_user
 GF_SECURITY_ADMIN_PASSWORD=$grafana_password
 faultline-webhook-token=$webhook
+telegram-bot-token=$(get ALERTMANAGER_TELEGRAM_BOT_TOKEN)
+telegram-chat-id=$(get ALERTMANAGER_TELEGRAM_CHAT_ID)
+healthchecks-ping-url=$(get ALERTMANAGER_HEALTHCHECKS_PING_URL)
+EOT
+secret faultline-backup faultline faultline-backup-s3 <<EOT
+AWS_ACCESS_KEY_ID=$(get BACKUP_S3_ACCESS_KEY_ID)
+AWS_SECRET_ACCESS_KEY=$(get BACKUP_S3_SECRET_ACCESS_KEY)
 EOT
 secret chaos-lab chaos-lab chaos-lab-secrets <<EOT
 CHAOS_TOKEN=$chaos_token
@@ -98,6 +107,7 @@ metadata:
         path: ksops
 files:
   - faultline.enc.yaml
+  - faultline-backup.enc.yaml
   - target.enc.yaml
   - observability.enc.yaml
   - chaos-lab.enc.yaml

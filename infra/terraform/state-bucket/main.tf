@@ -39,9 +39,30 @@ resource "oci_objectstorage_bucket" "tfstate" {
   versioning     = "Enabled"
 }
 
+# Nightly database dumps (ADR 0017). The backup CronJob prunes dumps older than 14 days itself.
+resource "oci_objectstorage_bucket" "db_backups" {
+  compartment_id = var.compartment_ocid
+  namespace      = data.oci_objectstorage_namespace.ns.namespace
+  name           = "faultline-db-backups"
+  access_type    = "NoPublicAccess"
+}
+
 resource "oci_identity_customer_secret_key" "tfstate" {
   user_id      = var.user_ocid
   display_name = "faultline-tfstate"
+}
+
+# Same S3-compatible key as the state bucket (OCI allows two per user). Put these in .env as
+# BACKUP_S3_ACCESS_KEY_ID / BACKUP_S3_SECRET_ACCESS_KEY before make-secrets.sh.
+output "backup_settings" {
+  sensitive = true
+  value = {
+    endpoint          = "https://${data.oci_objectstorage_namespace.ns.namespace}.compat.objectstorage.${var.region}.oraclecloud.com"
+    region            = var.region
+    bucket            = oci_objectstorage_bucket.db_backups.name
+    access_key_id     = oci_identity_customer_secret_key.tfstate.id
+    secret_access_key = oci_identity_customer_secret_key.tfstate.key
+  }
 }
 
 output "backend_hcl" {

@@ -1,0 +1,79 @@
+{{- /* Nightly backup of Faultline's database (ADR 0017): pg_dump in an init container, then
+upload to S3-compatible object storage (OCI Object Storage in production, MinIO in CI) and
+delete dumps older than keepDays. Restore: scripts/cluster/db-restore.sh. */}}
+{{- with .Values.backup }}
+{{- if .enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: faultline-db-backup
+spec:
+  schedule: {{ .schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          {{- with $.Values.priorityClassName }}
+          priorityClassName: {{ . }}
+          {{- end }}
+          volumes:
+            - name: dump
+              emptyDir: {}
+          initContainers:
+            - name: dump
+              image: {{ .postgresImage }}
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  f="/dump/faultline-$(date -u +%Y%m%dT%H%M%SZ).dump"
+                  PGPASSWORD="$DB_PASSWORD" pg_dump -h faultline-db -U faultline -d faultline -Fc -f "$f"
+                  ls -l /dump
+              env:
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: {{ $.Values.secretName }}, key: DB_PASSWORD }
+              volumeMounts:
+                - { name: dump, mountPath: /dump }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { memory: 256Mi }
+          containers:
+            - name: upload
+              image: {{ .awsCliImage }}
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  s3="aws s3 --endpoint-url $S3_ENDPOINT"
+                  $s3 cp /dump/ "s3://$BUCKET/faultline/" --recursive
+                  cutoff=$(date -u -d "-{{ .keepDays }} days" +%Y%m%dT%H%M%SZ)
+                  $s3 ls "s3://$BUCKET/faultline/" | awk '{print $4}' | while read -r name; do
+                    stamp=${name#faultline-}; stamp=${stamp%.dump}
+                    if [ -n "$stamp" ] && [ "$stamp" \< "$cutoff" ]; then
+                      $s3 rm "s3://$BUCKET/faultline/$name"
+                    fi
+                  done
+                  echo "backup uploaded; kept the last {{ .keepDays }} days"
+              env:
+                - { name: S3_ENDPOINT, value: {{ .endpoint | quote }} }
+                - { name: BUCKET, value: {{ .bucket | quote }} }
+                - { name: AWS_DEFAULT_REGION, value: {{ .region | quote }} }
+              envFrom:
+                - secretRef:
+                    name: {{ .secretName }}
+              volumeMounts:
+                - { name: dump, mountPath: /dump }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { memory: 256Mi }
+{{- end }}
+{{- end }}
