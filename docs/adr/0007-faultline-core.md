@@ -3,6 +3,10 @@
 - **Status:** accepted
 - **Date:** 2026-12-04
 
+> **Note (2026-12-12):** superseded in part by [ADR 0013](0013-enqueue-after-commit.md) (jobs are
+> enqueued after commit, with a sweeper) and [ADR 0012](0012-serialized-grouping.md) (grouping is
+> serialized by an advisory lock). Self-monitoring and backups: ADRs 0016 and 0017.
+
 ## Context
 M2 turns alerts from the target system into incidents an engineer can work, with no AI yet. The output must also be the input of M3 (the AI investigator) and M4 (evals), so incidents have to stay explainable and reproducible after the observability backends age their data out.
 
