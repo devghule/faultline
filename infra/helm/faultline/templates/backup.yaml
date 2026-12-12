@@ -74,6 +74,10 @@ spec:
                 - { name: S3_ENDPOINT, value: {{ .endpoint | quote }} }
                 - { name: BUCKET, value: {{ .bucket | quote }} }
                 - { name: AWS_DEFAULT_REGION, value: {{ .region | quote }} }
+                # aws-cli >= 2.23 sends checksummed chunked uploads by default, which
+                # S3-compatible stores (OCI Object Storage, S3Mock) reject: only when required.
+                - { name: AWS_REQUEST_CHECKSUM_CALCULATION, value: when_required }
+                - { name: AWS_RESPONSE_CHECKSUM_VALIDATION, value: when_required }
               envFrom:
                 - secretRef:
                     name: {{ .secretName }}
