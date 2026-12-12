@@ -12,6 +12,7 @@ import contextlib
 import json
 import logging
 from collections.abc import AsyncIterator
+from typing import Annotated
 
 import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -19,7 +20,7 @@ from fastapi.responses import StreamingResponse
 
 from faultline_api.auth import current_user
 from faultline_api.notify import CHANNEL
-from faultline_api.settings import get_settings
+from faultline_api.settings import Settings, get_settings
 
 log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["events"], dependencies=[Depends(current_user)])
@@ -97,8 +98,10 @@ async def event_stream(request: Request, queue: asyncio.Queue[str]) -> AsyncIter
 
 
 @router.get("/events")
-async def events(request: Request) -> StreamingResponse:
-    if broadcaster.clients >= get_settings().sse_max_clients:
+async def events(
+    request: Request, settings: Annotated[Settings, Depends(get_settings)]
+) -> StreamingResponse:
+    if broadcaster.clients >= settings.sse_max_clients:
         raise HTTPException(503, "too many live viewers; the page still works without live updates")
     queue = broadcaster.subscribe()
     return StreamingResponse(
