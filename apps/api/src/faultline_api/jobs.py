@@ -203,13 +203,28 @@ async def collect_evidence(incident_id: str) -> None:
 @app.periodic(cron="* * * * *", periodic_id="refresh_evidence")
 @app.task(name="refresh_evidence", queue="evidence", queueing_lock="refresh_evidence")
 async def refresh_evidence(timestamp: int) -> None:
-    """Keep evidence of open incidents current while they evolve."""
+    """Keep evidence of open incidents current while they evolve, less often as they go quiet."""
     async with get_sessionmaker()() as session:
-        ids = (
-            await session.execute(select(Incident.id).where(Incident.status != "resolved"))
-        ).scalars()
-        for incident_id in list(ids):
+        rows = (
+            await session.execute(
+                select(Incident.id, Incident.last_activity_at).where(Incident.status != "resolved")
+            )
+        ).all()
+    now = datetime.fromtimestamp(timestamp, UTC)
+    for incident_id, last_activity in rows:
+        if refresh_due(now, last_activity):
             await defer_evidence(incident_id)
+
+
+def refresh_due(now: datetime, last_activity: datetime) -> bool:
+    """Every minute while active (<10 min), every 5 min up to an hour, then every 15 min."""
+    quiet = now - last_activity
+    minute = int(now.timestamp() // 60)
+    if quiet < timedelta(minutes=10):
+        return True
+    if quiet < timedelta(hours=1):
+        return minute % 5 == 0
+    return minute % 15 == 0
 
 
 @app.periodic(cron="* * * * *", periodic_id="auto_resolve")
