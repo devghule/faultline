@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     grouping_window_s: int = Field(default=600, ge=30)
     auto_resolve_after_s: int = Field(default=300, ge=0)
     evidence_lookback_s: int = Field(default=900, ge=60)
+    # A run queued or running longer than this is marked failed by the sweeper (ADR 0015).
+    investigation_stale_after_s: int = Field(default=900, ge=60)
 
     # Auth (ADR 0007).
     faultline_auth_mode: Literal["github", "disabled"] = "github"

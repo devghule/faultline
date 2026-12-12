@@ -13,7 +13,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import httpx
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -347,10 +347,6 @@ async def run_investigation(
             investigation_id=str(investigation_id),
             status="running",
         )
-    async with sessions() as s:
-        incident = await s.get_one(Incident, incident_id)
-        ctx = await build_context(s, incident, graph)
-
     client = LLMClient(
         providers=providers
         if providers is not None
@@ -366,6 +362,9 @@ async def run_investigation(
     )
     tools = ApiToolRunner(settings, http, sessions, incident_id)
     try:
+        async with sessions() as s:
+            incident = await s.get_one(Incident, incident_id)
+            ctx = await build_context(s, incident, graph)
         result = await Investigator(client, tools).run(ctx)
     except Exception as exc:  # the run row must never stay "running"
         log.exception("investigation %s crashed", investigation_id)
@@ -414,6 +413,49 @@ async def run_investigation(
     async with sessions() as s, s.begin():
         await update_embedding(settings, http, s, incident_id)
     return result
+
+
+async def fail_stale_investigations(
+    session: AsyncSession, now: datetime, stale_after: timedelta
+) -> list[uuid.UUID]:
+    """Mark runs stuck in queued/running as failed (ADR 0015).
+
+    A worker killed mid-run (OOM, SIGKILL, cancelled task) never reaches the code that
+    finishes the row, and a stuck row blocks every new run for that incident.
+    """
+    cutoff = now - stale_after
+    rows = (
+        await session.scalars(
+            select(Investigation)
+            .where(
+                Investigation.status.in_([InvestigationStatus.QUEUED, InvestigationStatus.RUNNING]),
+                func.coalesce(Investigation.started_at, Investigation.created_at) < cutoff,
+            )
+            .with_for_update(skip_locked=True)
+        )
+    ).all()
+    for inv in rows:
+        was = inv.status
+        inv.status = InvestigationStatus.FAILED
+        inv.error = f"stale: still {was} after {int(stale_after.total_seconds())}s"
+        inv.finished_at = now
+        await add_event(
+            session,
+            inv.incident_id,
+            at=now,
+            kind="investigation",
+            title=f"Investigation failed: stuck while {was}",
+            dedupe_key=f"investigation:{inv.id}",
+            detail={"investigation_id": str(inv.id), "status": "failed"},
+        )
+        await notify(
+            session,
+            "investigation",
+            incident_id=str(inv.incident_id),
+            investigation_id=str(inv.id),
+            status="failed",
+        )
+    return [inv.id for inv in rows]
 
 
 # --- Benchmark snapshots (ADR 0009) -------------------------------------------------
