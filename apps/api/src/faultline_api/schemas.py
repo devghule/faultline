@@ -43,6 +43,8 @@ class AlertOut(_Orm):
 
 class IncidentDetail(IncidentSummary):
     resolved_by: str | None
+    # Sources that failed in the latest evidence collection: the evidence list is incomplete.
+    evidence_failures: list[str] = []
     alerts: list[AlertOut]
 
 

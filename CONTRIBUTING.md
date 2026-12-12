@@ -21,6 +21,13 @@ release-please builds the changelog and versions from these messages.
 ## Architecture decisions
 Any decision that is hard to reverse gets an ADR in `docs/adr/` (copy `0000-template.md`).
 
+## Database migrations
+Old and new code run side by side during a rollout, so every migration is backward-compatible:
+**expand, migrate, contract**, in separate releases. Add a nullable or defaulted column, backfill,
+switch the code, and only drop or rename the old column in a later release. Never rename in one
+step. Every migration has a working `downgrade()`; `test_migrations.py` runs upgrade, downgrade to
+0001 and upgrade again in CI.
+
 ## Definition of done
 - Tests for the change (unit, plus integration if it touches I/O)
 - Telemetry for new code paths: target services via OTel (service-kit); Faultline via a log line,

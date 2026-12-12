@@ -181,7 +181,7 @@ async def snapshot(
     from faultline_api.investigation import benchmark_snapshot
 
     await _incident(session, incident_id)
-    graph = await jobs._graph.get()
+    graph = await jobs.service_graph().get()
     async with httpx.AsyncClient(timeout=30) as http:
         return await benchmark_snapshot(
             get_settings(), get_sessionmaker(), incident_id, graph, http

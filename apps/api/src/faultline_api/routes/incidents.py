@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from faultline_api.auth import SignedInUser, current_user, require_csrf_header
 from faultline_api.db import get_session
 from faultline_api.incidents import resolve_incident
-from faultline_api.jobs import _graph
+from faultline_api.jobs import service_graph
 from faultline_api.models import Alert, Evidence, Incident, IncidentEvent
 from faultline_api.schemas import (
     AlertOut,
@@ -165,7 +165,7 @@ async def get_graph(incident_id: uuid.UUID, session: SessionDep) -> ServiceGraph
         .group_by(Alert.service)
     )
     firing = {svc: n for svc, n in firing_rows.all() if svc}
-    graph = await _graph.get()
+    graph = await service_graph().get()
     edges = sorted((c, s) for c, s in graph.edges if c in involved or s in involved)
     names = involved | {n for e in edges for n in e}
     return ServiceGraphOut(

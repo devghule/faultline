@@ -30,6 +30,7 @@ dev = [
   "pytest-cov>=6.0",
   "httpx>=0.27",
   "respx>=0.21",
+  "import-linter>=2.1",
   "pytest-timeout>=2.3",
 ]
 
@@ -82,3 +83,20 @@ testpaths = ["apps", "chaos-lab", "target-system/notification-worker"]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config", "-ra"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+
+# Package boundaries (ADR 0008), checked in CI by `uv run lint-imports`.
+[tool.importlinter]
+root_packages = ["faultline_investigator", "faultline_api", "faultline_chaoslab"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "The investigator has no database, web-framework or app code"
+type = "forbidden"
+source_modules = ["faultline_investigator"]
+forbidden_modules = ["faultline_api", "faultline_chaoslab", "sqlalchemy", "fastapi", "psycopg", "procrastinate"]
+
+[[tool.importlinter.contracts]]
+name = "The API does not depend on the Chaos Lab"
+type = "forbidden"
+source_modules = ["faultline_api"]
+forbidden_modules = ["faultline_chaoslab"]

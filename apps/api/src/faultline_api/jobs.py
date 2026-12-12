@@ -4,6 +4,7 @@ Run a worker:  procrastinate --app=faultline_api.jobs.app worker
 """
 
 import contextlib
+import functools
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -28,6 +29,7 @@ from faultline_api.investigation import (
     fail_stale_investigations,
     run_investigation,
 )
+from faultline_api.logs import setup_logging
 from faultline_api.models import Incident, Investigation, InvestigationStatus
 from faultline_api.retention import prune
 from faultline_api.service_graph import ServiceGraphClient
@@ -35,21 +37,40 @@ from faultline_api.settings import get_settings
 from faultline_api.telemetry import setup_tracing
 
 log = logging.getLogger(__name__)
-settings = get_settings()
-setup_tracing()  # this module is the worker's entry point and is imported by the API
-app = App(connector=PsycopgConnector(conninfo=settings.sync_database_url))
-_graph = ServiceGraphClient(settings.prometheus_url)
+# This module is the worker's entry point and is imported by the API: set up both once here.
+setup_tracing()
+setup_logging(get_settings().log_level, get_settings().log_format)
+# The Procrastinate CLI imports `app` by name, so it has to exist at import time. Everything
+# else is created on first use, which keeps importing this module free of side effects.
+app = App(connector=PsycopgConnector(conninfo=get_settings().sync_database_url))
+
+
+@functools.cache
+def service_graph() -> ServiceGraphClient:
+    """Shared, cached Tempo service-graph client; closed by `close_clients`."""
+    return ServiceGraphClient(get_settings().prometheus_url)
+
+
+async def close_clients() -> None:
+    if service_graph.cache_info().currsize:
+        await service_graph().aclose()
+        service_graph.cache_clear()
 
 
 @app.task(name="group_alert", queue="ingest", retry=3)
 async def group_alert_task(alert_id: str) -> None:
-    graph = await _graph.get()
+    graph = await service_graph().get()
     async with get_sessionmaker()() as session, session.begin():
         result = await group_alert(
-            session, uuid.UUID(alert_id), graph, timedelta(seconds=settings.grouping_window_s)
+            session, uuid.UUID(alert_id), graph, timedelta(seconds=get_settings().grouping_window_s)
         )
     if result and (result.created or result.new_service):
-        log.info("incident %s %s", result.incident_id, "opened" if result.created else "grew")
+        log.info(
+            "incident %s %s",
+            result.incident_id,
+            "opened" if result.created else "grew",
+            extra={"incident_id": result.incident_id, "alert_id": alert_id},
+        )
         await on_incident_changed(result.incident_id, "opened" if result.created else "grew")
 
 
@@ -79,7 +100,9 @@ async def defer_evidence(incident_id: uuid.UUID) -> None:
 
 async def on_incident_changed(incident_id: uuid.UUID, trigger: str = "grew") -> None:
     """An incident opened or gained a service: refresh evidence and investigate."""
-    if settings.investigate_automatically and await request_investigation(incident_id, trigger):
+    if get_settings().investigate_automatically and await request_investigation(
+        incident_id, trigger
+    ):
         return  # the investigation collects fresh evidence first
     await defer_evidence(incident_id)
 
@@ -101,7 +124,11 @@ async def request_investigation(
         if pending is not None:
             return None
         if trigger != "manual" and not await _automatic_run_allowed(session, incident_id):
-            log.info("incident %s: automatic investigation capped", incident_id)
+            log.info(
+                "incident %s: automatic investigation capped",
+                incident_id,
+                extra={"incident_id": incident_id},
+            )
             return None
         inv = await create_investigation(session, incident_id, trigger, requested_by)
         investigation_id = inv.id
@@ -119,9 +146,9 @@ async def _automatic_run_allowed(session: AsyncSession, incident_id: uuid.UUID) 
         )
     ).one()
     count, last = row
-    if count >= settings.auto_investigations_per_incident:
+    if count >= get_settings().auto_investigations_per_incident:
         return False
-    gap = timedelta(seconds=settings.auto_investigation_gap_s)
+    gap = timedelta(seconds=get_settings().auto_investigation_gap_s)
     return last is None or datetime.now(UTC) - last >= gap
 
 
@@ -135,16 +162,17 @@ async def investigate_task(investigation_id: str) -> None:
             return
         incident_id = inv.incident_id
     await collect_evidence(str(incident_id))
-    graph = await _graph.get()
+    graph = await service_graph().get()
     async with httpx.AsyncClient(timeout=30) as client:
         result = await run_investigation(
-            settings, sessions, uuid.UUID(investigation_id), graph, client
+            get_settings(), sessions, uuid.UUID(investigation_id), graph, client
         )
     log.info(
         "investigation %s: %s, %d hypotheses",
         investigation_id,
         result.status,
         len(result.hypotheses),
+        extra={"investigation_id": investigation_id, "incident_id": incident_id},
     )
 
 
@@ -156,11 +184,15 @@ async def investigate_task(investigation_id: str) -> None:
 )
 async def sweep_stale_investigations(timestamp: int) -> None:
     """Safety net: runs left queued/running by a killed worker (ADR 0015)."""
-    stale_after = timedelta(seconds=settings.investigation_stale_after_s)
+    stale_after = timedelta(seconds=get_settings().investigation_stale_after_s)
     async with get_sessionmaker()() as session, session.begin():
         ids = await fail_stale_investigations(session, datetime.now(UTC), stale_after)
     for investigation_id in ids:
-        log.warning("investigation %s was stuck; marked failed", investigation_id)
+        log.warning(
+            "investigation %s was stuck; marked failed",
+            investigation_id,
+            extra={"investigation_id": investigation_id},
+        )
 
 
 @app.periodic(cron="17 3 * * *", periodic_id="retention")
@@ -171,9 +203,9 @@ async def retention(timestamp: int) -> None:
         pruned = await prune(
             session,
             datetime.now(UTC),
-            jobs_after=timedelta(days=settings.retention_jobs_days),
-            cache_after=timedelta(days=settings.retention_llm_cache_days),
-            evidence_after=timedelta(days=settings.retention_evidence_days),
+            jobs_after=timedelta(days=get_settings().retention_jobs_days),
+            cache_after=timedelta(days=get_settings().retention_llm_cache_days),
+            evidence_after=timedelta(days=get_settings().retention_evidence_days),
         )
     log.info("retention: %s", pruned)
 
@@ -189,14 +221,18 @@ async def collect_evidence(incident_id: str) -> None:
         if incident is None:
             return
         services = list(incident.services)
-        start, end = window_for(incident, timedelta(seconds=settings.evidence_lookback_s))
+        start, end = window_for(incident, timedelta(seconds=get_settings().evidence_lookback_s))
     async with httpx.AsyncClient(timeout=10) as client:
-        collected = await EvidenceCollector(settings, client).collect(services, start, end)
+        collected = await EvidenceCollector(get_settings(), client).collect(services, start, end)
     async with get_sessionmaker()() as session, session.begin():
         incident = await session.get_one(Incident, uuid.UUID(incident_id))
         count = await store(session, incident, collected, start, end)
     log.info(
-        "incident %s: %d evidence items, failed sources %s", incident_id, count, collected.failures
+        "incident %s: %d evidence items, failed sources %s",
+        incident_id,
+        count,
+        collected.failures,
+        extra={"incident_id": incident_id},
     )
 
 
@@ -230,13 +266,15 @@ def refresh_due(now: datetime, last_activity: datetime) -> bool:
 @app.periodic(cron="* * * * *", periodic_id="auto_resolve")
 @app.task(name="auto_resolve", queue="ingest", queueing_lock="auto_resolve")
 async def auto_resolve(timestamp: int) -> None:
-    quiet = timedelta(seconds=settings.auto_resolve_after_s)
+    quiet = timedelta(seconds=get_settings().auto_resolve_after_s)
     async with get_sessionmaker()() as session:
         ids = await quiet_incidents(session, quiet)
     for incident_id in ids:
         async with get_sessionmaker()() as session, session.begin():
             if await resolve_incident(session, incident_id, "auto", datetime.now(UTC)):
-                log.info("incident %s auto-resolved", incident_id)
+                log.info(
+                    "incident %s auto-resolved", incident_id, extra={"incident_id": incident_id}
+                )
         await defer_evidence(incident_id)
 
 
@@ -246,7 +284,7 @@ async def demo_sweep(timestamp: int) -> None:
     """Stop public demo faults whose time is up (ADR 0011); retries failed undos."""
     from faultline_api import demo
 
-    if not settings.demo_enabled:
+    if not get_settings().demo_enabled:
         return
     async with get_sessionmaker()() as session:
         ids = await demo.expired(session, datetime.now(UTC))
@@ -254,6 +292,6 @@ async def demo_sweep(timestamp: int) -> None:
         for run_id in ids:
             try:
                 async with get_sessionmaker()() as session, session.begin():
-                    await demo.stop(session, settings, http, run_id)
+                    await demo.stop(session, get_settings(), http, run_id)
             except httpx.HTTPError as exc:
                 log.warning("demo run %s not stopped yet: %s", run_id, exc)

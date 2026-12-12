@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from faultline_api import __version__
 from faultline_api.db import get_session
 from faultline_api.jobs import app as jobs_app
+from faultline_api.jobs import close_clients
 from faultline_api.ops import metrics_text
 from faultline_api.routes import auth, costs, demo, events, incidents, investigations, webhooks
 from faultline_api.settings import Settings, get_settings
@@ -31,6 +32,7 @@ class Health(BaseModel):
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     async with jobs_app.open_async():  # lets request handlers enqueue jobs
         yield
+    await close_clients()
 
 
 def check_production_settings(settings: Settings) -> None:

@@ -154,3 +154,11 @@ async def test_tool_budget_caps_queries() -> None:
     client = LLMClient([FakeProvider(responder)], budget=Budget(max_tool_calls=1))
     await Investigator(client, tools).run(ctx())
     assert len(tools.queries) == 1
+
+
+def test_unavailable_sources_reach_the_prompt_only_when_present() -> None:
+    from faultline_investigator.prompts import incident_payload
+
+    assert "unavailable_evidence_sources" not in incident_payload(ctx())
+    partial = ctx().model_copy(update={"unavailable_sources": ["loki"]})
+    assert incident_payload(partial)["unavailable_evidence_sources"] == ["loki"]

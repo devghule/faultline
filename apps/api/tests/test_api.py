@@ -105,7 +105,7 @@ async def test_detail_timeline_evidence_graph(
             )
         )
 
-    monkeypatch.setattr(jobs._graph, "get", graph)
+    monkeypatch.setattr(jobs.service_graph(), "get", graph)
     detail = api.get(f"/api/incidents/{inc.id}").json()
     assert detail["alerts"][0]["alertname"] == "HighErrorRate"
     assert api.get(f"/api/incidents/{inc.id}/timeline").json()[0]["title"] == "Incident opened"

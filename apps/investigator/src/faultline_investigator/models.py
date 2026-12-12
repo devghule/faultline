@@ -41,6 +41,8 @@ class IncidentContext(BaseModel):
     evidence: list[EvidenceItem]
     timeline: list[str] = []
     similar: list[SimilarIncident] = []
+    # Evidence sources that could not be queried; absence of evidence from them proves nothing.
+    unavailable_sources: list[str] = []
 
     def allowed_services(self) -> list[str]:
         return sorted(set(self.services) | set(self.related_services))

@@ -273,6 +273,7 @@ async def build_context(
         evidence=[to_item(e) for e in evidence],
         timeline=[f"{e.at.isoformat()} {e.kind} {e.title}" for e in events],
         similar=await find_similar(session, incident.id),
+        unavailable_sources=list(incident.evidence_failures),
     )
 
 
@@ -367,7 +368,11 @@ async def run_investigation(
             ctx = await build_context(s, incident, graph)
         result = await Investigator(client, tools).run(ctx)
     except Exception as exc:  # the run row must never stay "running"
-        log.exception("investigation %s crashed", investigation_id)
+        log.exception(
+            "investigation %s crashed",
+            investigation_id,
+            extra={"investigation_id": investigation_id, "incident_id": incident_id},
+        )
         result = InvestigationResult(status="failed", error=f"internal error: {type(exc).__name__}")
 
     now = datetime.now(UTC)

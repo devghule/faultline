@@ -64,6 +64,12 @@ export function IncidentPage() {
       <SimilarIncidents incidentId={i.id} />
       <section className="panel">
         <h2>Evidence</h2>
+        {i.evidence_failures.length > 0 && (
+          <p role="alert" className="evidence-incomplete">
+            Evidence incomplete: {i.evidence_failures.join(", ")} could not be queried. Missing
+            evidence from these sources proves nothing.
+          </p>
+        )}
         {evidence.data ? (
           <EvidenceList evidence={evidence.data} />
         ) : (

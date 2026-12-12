@@ -176,3 +176,21 @@ async def test_store_keeps_ids_stable_and_resolve_flow(session: AsyncSession) ->
         )
     ).scalars()
     assert "Auto-resolved: all alerts quiet" in list(titles)
+
+
+async def test_failed_sources_are_recorded_on_the_incident(session: AsyncSession) -> None:
+    from faultline_api.evidence import Collected, store
+
+    inc = Incident(
+        title="t",
+        services=["payment-service"],
+        opened_at=datetime.now(UTC),
+        last_activity_at=datetime.now(UTC),
+        status="open",
+    )
+    session.add(inc)
+    await session.flush()
+    now = datetime.now(UTC)
+    await store(session, inc, Collected(failures=["tempo", "loki"]), now, now)
+    await session.commit()
+    assert inc.evidence_failures == ["loki", "tempo"]

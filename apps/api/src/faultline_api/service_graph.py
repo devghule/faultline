@@ -30,6 +30,9 @@ class ServiceGraphClient:
         self._cached: ServiceGraph | None = None
         self._fetched_at = 0.0
 
+    async def aclose(self) -> None:
+        await self._http.aclose()
+
     async def get(self) -> ServiceGraph:
         if self._cached is not None and time.monotonic() - self._fetched_at < CACHE_S:
             return self._cached
