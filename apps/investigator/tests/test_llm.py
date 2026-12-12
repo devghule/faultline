@@ -20,7 +20,7 @@ from faultline_investigator.llm.config import LLMSettings, build_providers
 from faultline_investigator.llm.fake import FailingProvider, FakeProvider
 from faultline_investigator.llm.pacing import EXHAUSTED_AFTER, PacedProvider
 from faultline_investigator.llm.providers import GeminiProvider, OpenAICompatProvider
-from faultline_investigator.llm.types import RateLimitedError
+from faultline_investigator.llm.types import ProviderError, RateLimitedError
 
 
 class Answer(BaseModel):
@@ -245,3 +245,19 @@ async def test_retry_after_is_read_from_429s() -> None:
             await GeminiProvider("k", "g", http).complete(req())
     assert compat.value.retry_after == 12
     assert gemini.value.retry_after == 41
+
+
+@respx.mock
+async def test_a_non_json_body_is_a_retryable_provider_error() -> None:
+    respx.post("https://openrouter.example/v1/chat/completions").mock(
+        return_value=httpx.Response(200, text="<html>upstream error</html>")
+    )
+    respx.post("https://generativelanguage.googleapis.com/v1beta/models/g:generateContent").mock(
+        return_value=httpx.Response(200, text="")
+    )
+    async with httpx.AsyncClient() as http:
+        compat = OpenAICompatProvider("openrouter", "https://openrouter.example/v1", "k", "m", http)
+        for provider in (compat, GeminiProvider("key", "g", http)):
+            with pytest.raises(ProviderError) as err:
+                await provider.complete(req())
+            assert err.value.retryable
