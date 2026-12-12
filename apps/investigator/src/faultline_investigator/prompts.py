@@ -86,13 +86,17 @@ def data_block(payload: dict[str, Any]) -> str:
 
 
 def incident_payload(ctx: IncidentContext) -> dict[str, Any]:
-    return {
+    payload: dict[str, Any] = {
         "incident": {"title": ctx.title, "services": ctx.services},
         "alerts": [a.model_dump() for a in ctx.alerts[:30]],
         "timeline": ctx.timeline[-40:],
         "evidence": [e.model_dump() for e in ctx.evidence[:80]],
         "similar_past_incidents": [s.model_dump() for s in ctx.similar[:3]],
     }
+    # Only when something failed, so recorded cassettes for complete evidence still match.
+    if ctx.unavailable_sources:
+        payload["unavailable_evidence_sources"] = ctx.unavailable_sources
+    return payload
 
 
 def triage_user(ctx: IncidentContext, allowed_services: list[str]) -> str:

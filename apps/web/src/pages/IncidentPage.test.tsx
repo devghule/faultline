@@ -43,6 +43,20 @@ describe("IncidentPage", () => {
     expect(document.querySelector("script")).toBeNull();
   });
 
+  it("warns when evidence sources failed", async () => {
+    mockApi({
+      [base]: { ...incident, evidence_failures: ["loki", "tempo"] },
+      [`${base}/timeline`]: [],
+      [`${base}/evidence`]: [],
+      [`${base}/graph`]: graph,
+    });
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Evidence incomplete: loki, tempo could not be queried",
+    );
+  });
+
   it("resolves with the CSRF header after confirmation", async () => {
     const fetchMock = mockApi({
       [base]: incident,

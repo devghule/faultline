@@ -10,6 +10,7 @@ export const incident: IncidentDetail = {
   last_activity_at: "2026-12-04T10:05:00Z",
   resolved_at: null,
   resolved_by: null,
+  evidence_failures: [],
   alert_count: 2,
   firing_count: 2,
   alerts: [],

@@ -273,6 +273,7 @@ async def build_context(
         evidence=[to_item(e) for e in evidence],
         timeline=[f"{e.at.isoformat()} {e.kind} {e.title}" for e in events],
         similar=await find_similar(session, incident.id),
+        unavailable_sources=list(incident.evidence_failures),
     )
 
 

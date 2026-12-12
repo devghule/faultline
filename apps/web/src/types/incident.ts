@@ -34,6 +34,8 @@ export interface Alert {
 
 export interface IncidentDetail extends IncidentSummary {
   resolved_by: string | null;
+  /** Evidence sources that failed in the latest collection (prometheus, tempo, loki, grafana). */
+  evidence_failures: string[];
   alerts: Alert[];
 }
 

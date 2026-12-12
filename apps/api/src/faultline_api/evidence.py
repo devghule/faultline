@@ -463,6 +463,7 @@ async def store(
         )
     for e in collected.events:
         await add_event(session, incident.id, **e)
+    incident.evidence_failures = sorted(collected.failures)
     await notify(session, "evidence", incident_id=str(incident.id), count=len(collected.evidence))
     return len(collected.evidence)
 

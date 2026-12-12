@@ -72,6 +72,10 @@ class Incident(Base):
     last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     resolved_by: Mapped[str | None] = mapped_column(String(100))
+    # Evidence sources (prometheus, tempo, loki, grafana) that failed in the latest collection.
+    evidence_failures: Mapped[list[str]] = mapped_column(
+        ARRAY(String(30)), default=list, server_default="{}"
+    )
     # Filled in M3 for similar-incident search.
     embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM))
     created_at: Mapped[datetime] = _ts()
