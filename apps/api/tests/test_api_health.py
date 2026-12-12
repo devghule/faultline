@@ -27,6 +27,8 @@ def test_metrics_report_worker_queue_and_investigation_gauges(
     assert "faultline_worker_up 0" in body  # no worker runs in tests
     assert "# TYPE faultline_jobs_waiting gauge" in body
     assert "faultline_investigation_oldest_open_seconds 0" in body
+    assert "faultline_llm_tokens_daily_limit 500000" in body
+    assert "# TYPE faultline_db_size_bytes gauge" in body
 
 
 async def test_broadcaster_fans_out_and_resets_slow_subscribers() -> None:

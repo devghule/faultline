@@ -311,8 +311,11 @@ jobs:
             test rules alerts.test.yml faultline.test.yml
       - name: Alertmanager config
         run: |
-          docker run --rm -v "$PWD/observability/alertmanager:/a" --entrypoint amtool prom/alertmanager:v0.28.1 \
-            check-config /a/alertmanager.yml
+          mkdir -p /tmp/am-secrets
+          for f in faultline-webhook-token telegram-bot-token healthchecks-ping-url; do echo x > "/tmp/am-secrets/$f"; done
+          echo 1 > /tmp/am-secrets/telegram-chat-id
+          docker run --rm -v "$PWD/observability/alertmanager:/a" -v /tmp/am-secrets:/etc/alertmanager/secrets \
+            --entrypoint amtool prom/alertmanager:v0.34.2 check-config /a/alertmanager.yml
       - name: Dashboards match their generator
         run: |
           python3 scripts/dashboards/generate.py

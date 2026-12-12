@@ -44,7 +44,7 @@ services:
 
   alertmanager:
     <<: *restart
-    image: prom/alertmanager:v0.28.1
+    image: prom/alertmanager:v0.34.2
     command:
       [
         "--config.file=/etc/alertmanager/alertmanager.yml",
@@ -56,6 +56,12 @@ services:
     configs:
       - source: faultline_webhook_token
         target: /etc/alertmanager/secrets/faultline-webhook-token
+      - source: telegram_bot_token
+        target: /etc/alertmanager/secrets/telegram-bot-token
+      - source: telegram_chat_id
+        target: /etc/alertmanager/secrets/telegram-chat-id
+      - source: healthchecks_ping_url
+        target: /etc/alertmanager/secrets/healthchecks-ping-url
     ports:
       - "9093:9093"
     healthcheck:
@@ -112,6 +118,13 @@ services:
 configs:
   faultline_webhook_token:
     content: ${ALERT_WEBHOOK_TOKEN:-local-dev-webhook-token}
+  # Unset locally: Faultline's own alerts then fail to send and only show in the UIs.
+  telegram_bot_token:
+    content: ${ALERTMANAGER_TELEGRAM_BOT_TOKEN:-unset}
+  telegram_chat_id:
+    content: ${ALERTMANAGER_TELEGRAM_CHAT_ID:-1}
+  healthchecks_ping_url:
+    content: ${ALERTMANAGER_HEALTHCHECKS_PING_URL:-http://localhost:9/unset}
 
 volumes:
   prometheus-data:

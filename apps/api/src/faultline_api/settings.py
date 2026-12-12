@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import TYPE_CHECKING, Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 if TYPE_CHECKING:
@@ -43,6 +43,18 @@ class Settings(BaseSettings):
     # Nightly retention: finished queue jobs, LLM cache, raw evidence of long-resolved incidents.
     # Live-update streams per API process (all share one Postgres LISTEN connection).
     sse_max_clients: int = Field(default=100, ge=1)
+    # Size of the database volume, for the "database filling up" alert (Helm: storage.db).
+    db_volume_bytes: int = Field(default=2 * 1024**3, ge=1)
+
+    @field_validator("db_volume_bytes", mode="before")
+    @classmethod
+    def _kubernetes_quantity(cls, value: object) -> object:
+        """Accept "2Gi"/"512Mi" as Helm writes them, as well as plain bytes."""
+        units = {"Ki": 1024, "Mi": 1024**2, "Gi": 1024**3, "Ti": 1024**4}
+        if isinstance(value, str) and value[-2:] in units:
+            return int(float(value[:-2]) * units[value[-2:]])
+        return value
+
     retention_jobs_days: int = Field(default=7, ge=1)
     retention_llm_cache_days: int = Field(default=30, ge=1)
     retention_evidence_days: int = Field(default=30, ge=1)
@@ -101,6 +113,9 @@ class Settings(BaseSettings):
             problems.append("DEMO_IP_SALT")
         if self.demo_enabled and placeholder(self.demo_chaos_token):
             problems.append("DEMO_CHAOS_TOKEN")
+        automation = self.automation_token.get_secret_value()
+        if automation and len(automation) < 32:
+            problems.append("AUTOMATION_TOKEN (shorter than 32 characters)")
         return problems
 
     llm_cassette_path: str | None = None

@@ -39,8 +39,11 @@ the observability stack it reads; the external heartbeat covers the case where t
   sends `component="faultline"` to a receiver with no notifier yet, the OTel SDK exporting traces
   when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, a worker liveness probe on its heartbeat, and worker
   concurrency 4.
-- Still open: JSON logs with trace ids, auto-instrumentation, LLM budget alert, external
-  dead-man's switch.
+- Added next: Telegram receiver for `component="faultline"`, Watchdog to healthchecks.io as
+  the dead-man's switch, and alerts for webhook delivery failures, database size and LLM budget
+  (runbook: `docs/runbooks/faultline-alerting.md`). Alertmanager moved to v0.34 for
+  `chat_id_file`.
+- Still open: JSON logs with trace ids, auto-instrumentation.
 
 ## Revisit when
 - Faultline monitors more than one system/team; then its own monitoring deserves its own stack.

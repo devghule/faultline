@@ -25,6 +25,18 @@ def test_production_placeholders_are_reported() -> None:
         _env_file=None, alert_webhook_token="w" * 32, session_secret="s" * 32, demo_enabled=True
     )
     assert demo.insecure_defaults() == ["DEMO_IP_SALT", "DEMO_CHAOS_TOKEN"]
+    short = Settings(
+        _env_file=None,
+        alert_webhook_token="w" * 32,
+        session_secret="s" * 32,
+        automation_token="abc",
+    )
+    assert short.insecure_defaults() == ["AUTOMATION_TOKEN (shorter than 32 characters)"]
+
+
+def test_db_volume_accepts_kubernetes_quantities() -> None:
+    assert Settings(_env_file=None, db_volume_bytes="2Gi").db_volume_bytes == 2 * 1024**3
+    assert Settings(_env_file=None, db_volume_bytes="512Mi").db_volume_bytes == 512 * 1024**2
 
 
 def test_production_refuses_to_start_with_placeholders() -> None:

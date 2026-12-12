@@ -10,10 +10,12 @@ from datetime import timedelta
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from faultline_api.settings import Settings
+
 WORKER_ALIVE_WITHIN = timedelta(seconds=60)
 
 
-async def metrics_text(session: AsyncSession) -> str:
+async def metrics_text(session: AsyncSession, settings: Settings) -> str:
     lines: list[str] = []
 
     def gauge(name: str, help_: str, samples: list[tuple[dict[str, str], float]]) -> None:
@@ -82,5 +84,21 @@ async def metrics_text(session: AsyncSession) -> str:
         "faultline_investigations_finished_1h",
         "Investigations finished in the last hour, by outcome.",
         [({"status": s}, float(n)) for s, n in outcomes],
+    )
+    db_size = await session.scalar(text("SELECT pg_database_size(current_database())"))
+    gauge("faultline_db_size_bytes", "Size of Faultline's database.", [({}, float(db_size or 0))])
+    gauge(
+        "faultline_db_volume_bytes",
+        "Size of the volume the database lives on (DB_VOLUME_BYTES).",
+        [({}, float(settings.db_volume_bytes))],
+    )
+    tokens = await session.scalar(
+        text("SELECT tokens FROM llm_daily_usage WHERE day = (now() AT TIME ZONE 'UTC')::date")
+    )
+    gauge("faultline_llm_tokens_today", "LLM tokens used today (UTC).", [({}, float(tokens or 0))])
+    gauge(
+        "faultline_llm_tokens_daily_limit",
+        "Daily LLM token budget (LLM_MAX_DAILY_TOKENS).",
+        [({}, float(settings.llm_max_daily_tokens))],
     )
     return "\n".join(lines) + "\n"

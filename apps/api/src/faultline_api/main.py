@@ -51,10 +51,13 @@ def create_app() -> FastAPI:
         return Health(status="ok", version=__version__, env=settings.app_env)
 
     @app.get("/metrics", tags=["ops"], include_in_schema=False)
-    async def metrics(session: Annotated[AsyncSession, Depends(get_session)]) -> PlainTextResponse:
+    async def metrics(
+        session: Annotated[AsyncSession, Depends(get_session)],
+        settings: Annotated[Settings, Depends(get_settings)],
+    ) -> PlainTextResponse:
         """Faultline's own health as Prometheus gauges (ADR 0016). Not routed by the ingress."""
         return PlainTextResponse(
-            await metrics_text(session), media_type="text/plain; version=0.0.4"
+            await metrics_text(session, settings), media_type="text/plain; version=0.0.4"
         )
 
     check_production_settings(settings)
