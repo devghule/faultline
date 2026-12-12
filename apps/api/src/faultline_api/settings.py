@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     grafana_public_url: str = "http://localhost:3000"
     grafana_admin_user: str = "admin"
     grafana_admin_password: SecretStr = SecretStr("admin")
+    # Viewer service-account token (scripts/cluster/grafana-viewer-token.sh). When set, it is
+    # used instead of the admin login, which only needs to stay for local compose.
+    grafana_api_token: SecretStr = SecretStr("")
 
     # Alertmanager webhook (ADR 0007): bearer token.
     alert_webhook_token: SecretStr = SecretStr("local-dev-webhook-token")

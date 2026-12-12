@@ -73,10 +73,22 @@ def current_user(
 
 
 def signed_in_user(user: Annotated[User, Depends(current_user)]) -> User:
-    """Writes (resolve, re-run, feedback) always need a real sign-in, even in demo mode."""
+    """Writes (resolve, re-run, feedback) always need a real sign-in, even in demo mode.
+
+    The automation token is read-only apart from the endpoints that opt in through
+    `automation_or_signed_in_user` (the Chaos Lab only reads and saves benchmark snapshots).
+    """
     if user.login == GUEST.login:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "sign in to do this")
+    if user.login == AUTOMATION_USER.login:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "the automation token cannot do this")
     return user
+
+
+def automation_or_signed_in_user(user: Annotated[User, Depends(current_user)]) -> User:
+    if user.login == AUTOMATION_USER.login:
+        return user
+    return signed_in_user(user)
 
 
 def require_csrf_header(x_requested_with: Annotated[str | None, Header()] = None) -> None:

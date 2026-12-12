@@ -199,3 +199,15 @@ def test_automation_token_for_the_chaos_lab(make_api: Factory) -> None:
     assert (
         make_api(**GH).get("/auth/me", headers={"Authorization": "Bearer t0ken"}).status_code == 401
     )
+
+
+def test_automation_token_cannot_write_except_benchmark_snapshots(make_api: Factory) -> None:
+    client = make_api(**GH, automation_token="t0ken")
+    bot = {"Authorization": "Bearer t0ken", "X-Requested-With": "faultline"}
+    missing = "00000000-0000-0000-0000-000000000000"
+    assert client.post(f"/api/incidents/{missing}/resolve", headers=bot).status_code == 403
+    assert client.post(f"/api/incidents/{missing}/investigations", headers=bot).status_code == 403
+    # Allowed through auth; 404 because the incident does not exist.
+    assert (
+        client.post(f"/api/incidents/{missing}/benchmark-snapshot", headers=bot).status_code == 404
+    )

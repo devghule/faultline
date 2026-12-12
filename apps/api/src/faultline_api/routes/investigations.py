@@ -15,9 +15,9 @@ from faultline_api import jobs
 from faultline_api.auth import (
     CurrentUser,
     SignedInUser,
+    automation_or_signed_in_user,
     current_user,
     require_csrf_header,
-    signed_in_user,
 )
 from faultline_api.db import get_session
 from faultline_api.investigation import find_similar
@@ -167,7 +167,7 @@ async def similar(incident_id: uuid.UUID, session: SessionDep) -> list[SimilarIn
 
 @router.post(
     "/incidents/{incident_id}/benchmark-snapshot",
-    dependencies=[Depends(require_csrf_header), Depends(signed_in_user)],
+    dependencies=[Depends(require_csrf_header), Depends(automation_or_signed_in_user)],
 )
 async def snapshot(
     incident_id: uuid.UUID,

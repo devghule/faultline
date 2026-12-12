@@ -377,6 +377,15 @@ class EvidenceCollector:
             }
         )
 
+    def _grafana_auth(self) -> dict[str, Any]:
+        """Prefer a Viewer token; the admin login is a local-compose fallback."""
+        token = self.s.grafana_api_token.get_secret_value()
+        if token:
+            return {"headers": {"Authorization": f"Bearer {token}"}}
+        return {
+            "auth": (self.s.grafana_admin_user, self.s.grafana_admin_password.get_secret_value())
+        }
+
     async def _deploys(
         self, services: list[str], start: datetime, end: datetime, out: Collected
     ) -> None:
@@ -388,7 +397,7 @@ class EvidenceCollector:
                 "to": int(end.timestamp() * 1000),
                 "limit": 50,
             },
-            auth=(self.s.grafana_admin_user, self.s.grafana_admin_password.get_secret_value()),
+            **self._grafana_auth(),
         )
         resp.raise_for_status()
         for ann in resp.json():
