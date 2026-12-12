@@ -1,0 +1,1125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faultline production review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--ink:#16202c;--muted:#5a6676;--line:#d9dee6;--accent:#c46a00;--fl:#0f7b7a;--bad:#c23b3b;--good:#2f7d3a;--soft:#eef1f5;--display:"IBM Plex Serif",Georgia,serif;--body:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0f141b;--panel:#161d27;--ink:#e6ebf1;--muted:#9aa6b5;--line:#2a3442;--accent:#f0a040;--fl:#3cc0bd;--bad:#ef6b6b;--good:#6fca7b;--soft:#1c2531;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--body)}
+main{max-width:1000px;margin:0 auto;padding:0 20px 100px}
+h1,h2,h3{text-wrap:balance;line-height:1.2}h2{font:600 1.8rem/1.2 var(--display);margin:0 0 .4em}h3{font-size:1.12rem;margin:1.6em 0 .4em}
+p,li{max-width:72ch}code{font:.88em var(--mono);background:var(--soft);padding:1px 5px;border-radius:4px}
+section{padding:52px 0;border-top:1px solid var(--line)}
+.num{font:600 .8rem var(--mono);color:var(--accent);letter-spacing:.06em;text-transform:uppercase}
+figure{margin:22px 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;overflow-x:auto}
+figure svg{display:block;width:100%;height:auto;min-width:700px}figcaption{color:var(--muted);font-size:.9rem;margin-top:10px}
+a{color:var(--fl)}
+.hero{padding:56px 0 36px}.hero h1{font:600 clamp(2.2rem,5vw,3.4rem)/1.1 var(--display);margin:.2em 0 .3em}.hero h1 span{color:var(--fl)}
+.lede{font-size:1.18rem;color:var(--muted);max-width:62ch}
+.toc{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:6px 20px;margin-top:26px;padding:16px 18px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:.92rem}
+.toc a{text-decoration:none;color:var(--ink)}.toc a b{font-family:var(--mono);color:var(--accent);margin-right:6px}
+svg .bx{fill:var(--panel);stroke:var(--line);stroke-width:1.3}svg .bx.fl{stroke:var(--fl);stroke-width:2}svg .bx.am{stroke:var(--accent);stroke-width:2}svg .bx.good{stroke:var(--good);stroke-width:2}svg .bx.bad{stroke:var(--bad);stroke-width:1.6;stroke-dasharray:4 3}svg .bx.soft{fill:var(--soft);stroke:none}
+svg text{fill:var(--ink);font-family:var(--body);font-size:13px}svg .s{fill:var(--muted);font-size:11px}svg .h{fill:var(--muted);font-family:var(--mono);font-size:11.5px;letter-spacing:.04em}svg .c{text-anchor:middle}svg .b{font-weight:600}
+svg .ln{stroke:var(--muted);stroke-width:1.4;fill:none}svg .ln.fl{stroke:var(--fl)}svg .ln.am{stroke:var(--accent)}svg .ln.bad{stroke:var(--bad);stroke-dasharray:4 3}svg .ln.good{stroke:var(--good)}
+.mk-m{fill:var(--muted)}.mk-f{fill:var(--fl)}.mk-a{fill:var(--accent)}.mk-r{fill:var(--bad)}.mk-g{fill:var(--good)}
+.tag{font:600 .72rem var(--mono);padding:2px 8px;border-radius:999px;white-space:nowrap;display:inline-block;vertical-align:middle}
+.tag.on{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
+.tag.sim{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent)}
+.tag.plan{background:color-mix(in srgb,var(--fl) 16%,transparent);color:var(--fl)}
+.tag.no{background:color-mix(in srgb,var(--bad) 15%,transparent);color:var(--bad)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px}
+.cards>div{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--fl);border-radius:8px;padding:12px 14px}
+.cards b{display:block;margin-bottom:4px}.cards p{margin:0;font-size:.93rem;color:var(--muted)}.cards em{color:var(--ink);font-style:normal;font-weight:500}
+.cards.am>div{border-left-color:var(--accent)}
+.analogy{display:flex;gap:14px;align-items:flex-start;background:color-mix(in srgb,var(--accent) 8%,var(--panel));border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:10px;padding:14px 16px;margin:18px 0}
+.analogy .ic{font-size:1.6rem;line-height:1}.analogy p{margin:0}
+.prod{background:color-mix(in srgb,var(--fl) 7%,var(--panel));border:1px solid color-mix(in srgb,var(--fl) 35%,var(--line));border-radius:10px;padding:14px 16px;margin:18px 0}
+.prod .lbl{font:600 .75rem var(--mono);color:var(--fl);text-transform:uppercase;letter-spacing:.06em}.prod p{margin:.3em 0 0}
+.why{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.why>div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.why h4{margin:0 0 6px;font-size:.85rem;font-family:var(--mono);text-transform:uppercase;letter-spacing:.05em}.why .w h4{color:var(--fl)}.why .n h4{color:var(--bad)}.why ul{margin:0;padding-left:18px;font-size:.93rem}
+@media (max-width:700px){.why{grid-template-columns:1fr}}
+table{border-collapse:collapse;width:100%;margin:16px 0;font-size:.92rem;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{background:var(--soft);font-weight:600}
+.tw{overflow-x:auto}
+.qa{margin:12px 0;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.qa summary{cursor:pointer;padding:12px 16px;font-weight:600;list-style:none}.qa summary::before{content:"Q ";font-family:var(--mono);color:var(--accent)}
+.qa[open] summary{border-bottom:1px solid var(--line)}.qa .ans{padding:12px 16px}.qa .ans p{margin:.4em 0}
+.qa .tip{font-size:.88rem;color:var(--muted);border-top:1px dashed var(--line);margin-top:10px;padding-top:8px}
+.big{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center;background:var(--panel);border:2px solid var(--fl);border-radius:12px;padding:18px 20px;margin:18px 0}
+.big .v{font:700 2rem var(--display)}.big .v.y{color:var(--good)}.big .v.m{color:var(--accent)}
+.say{border-left:4px solid var(--fl);background:var(--panel);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0;font-style:italic}
+.say::before{content:"Say it like this: ";font-style:normal;font-weight:600;color:var(--fl)}
+.steps{counter-reset:s;list-style:none;padding:0}.steps li{counter-increment:s;position:relative;padding-left:40px;margin:10px 0}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:var(--fl);color:#fff;font:600 .8rem/26px var(--mono);text-align:center}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mk-m"/></marker>
+<marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mk-f"/></marker>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mk-a"/></marker>
+<marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mk-r"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="mk-g"/></marker>
+</defs></svg>
+<main>
+<style>
+.st{display:inline-block;font:600 .7rem var(--mono);padding:2px 7px;border-radius:4px;margin-right:4px;vertical-align:middle}
+.st.ex{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
+.st.gap{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.st.rec{background:color-mix(in srgb,var(--fl) 16%,transparent);color:var(--fl)}
+.st.must{background:var(--bad);color:#fff}.st.should{background:var(--accent);color:#fff}.st.wait{background:var(--muted);color:#fff}
+.finding{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:14px 0}
+.finding h4{margin:0 0 8px;font-size:1.02rem}.finding p{margin:.35em 0;font-size:.95rem}
+.finding .row{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;font-size:.93rem}.finding .row>b{color:var(--muted);font-weight:600;font-size:.8rem;font-family:var(--mono);text-transform:uppercase;padding-top:2px}
+.score{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:16px 0}
+.score div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.score b{display:block;font-size:.9rem}.bar{height:8px;border-radius:4px;background:var(--soft);margin:8px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--fl)}
+.score small{color:var(--muted)}
+ul.check{list-style:none;padding:0}ul.check li{padding:8px 0 8px 30px;position:relative;border-bottom:1px dashed var(--line);max-width:none}
+ul.check li::before{content:"☐";position:absolute;left:4px;top:6px;font-size:1.1rem;color:var(--fl)}
+ul.check li small{display:block;color:var(--muted)}
+pre{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;font:.85rem/1.5 var(--mono)}
+</style>
+
+<header class="hero">
+  <div class="num">Architecture review · production readiness · engineering judgement</div>
+  <h1><span>Faultline</span>, reviewed like it's going to production</h1>
+  <p class="lede">A review of the actual code in this repository, written as a senior engineer would review a system before putting it on real servers: what is already solid, where it breaks, what each decision costs, and what to fix first. Every finding names the file it comes from.</p>
+  <nav class="toc" aria-label="Contents">
+    <a href="#r0"><b>00</b>How to read this</a><a href="#r1"><b>01</b>Verdict at a glance</a><a href="#r2"><b>02</b>What's already strong</a><a href="#r3"><b>03</b>Architecture review</a><a href="#r4"><b>04</b>API &amp; data design</a><a href="#r5"><b>05</b>Failure scenarios</a><a href="#r6"><b>06</b>Security review</a><a href="#r7"><b>07</b>Observing Faultline itself</a><a href="#r8"><b>08</b>Testing strategy</a><a href="#r9"><b>09</b>How to make decisions</a><a href="#r10"><b>10</b>Decision-by-decision</a><a href="#r11"><b>11</b>Reversibility map</a><a href="#r12"><b>12</b>ADRs added</a><a href="#r13"><b>13</b>Infrastructure plan</a><a href="#r14"><b>14</b>Deploy, rollback, backups</a><a href="#r15"><b>15</b>Capacity &amp; cost</a><a href="#r16"><b>16</b>Engineering with AI</a><a href="#r17"><b>17</b>Senior thought process</a><a href="#r18"><b>18</b>Prioritized checklist</a><a href="#r19"><b>19</b>AI context</a><a href="#r20"><b>20</b>Minimum AI mechanisms</a><a href="#r21"><b>21</b>Technology justification</a><a href="#r22"><b>22</b>Keep it lean</a><a href="#r23"><b>23</b>Guardrails as code</a><a href="#r24"><b>24</b>AI session template</a>
+  </nav>
+</header>
+
+<!-- r0 -->
+<section id="r0">
+<div class="num">00 · How to read this</div>
+<h2>Three labels, used everywhere</h2>
+<p><span class="st ex">EXISTS</span> already implemented, with the file where it lives · <span class="st gap">GAP</span> missing or wrong, verified in the code · <span class="st rec">RECOMMEND</span> what to do about it, and how to check it worked.</p>
+<p>Priorities: <span class="st must">MUST</span> before real users · <span class="st should">SHOULD</span> before calling v1 solid · <span class="st wait">CAN WAIT</span> until a measured need.</p>
+<div class="analogy"><span class="ic">🧭</span><p>A good review is not a list of "best practices". It asks of each part: <b>what is it for, what happens when it fails, what does it cost, and what would make us change it?</b> That's the lens of the whole document. If a recommendation can't answer "what problem does this solve in Faultline specifically?", it isn't in here.</p></div>
+<p><b>Scope I reviewed:</b> <code>apps/api</code> (all modules and routes), <code>apps/investigator</code> (graph, LLM layer, verify), <code>infra/helm</code>, <code>infra/terraform</code>, <code>infra/argocd</code>, <code>.github/workflows</code>, <code>observability/</code>, and the existing ADRs. The target system was reviewed only where it affects Faultline.</p>
+</section>
+
+<!-- r1 -->
+<section id="r1">
+<div class="num">01 · Verdict</div>
+<h2>Strong design, thin operational safety net</h2>
+<p>The <b>architecture</b> is better than most portfolio projects and close to how a real team would do it. What's missing is mostly the <b>operational</b> layer: what happens when Faultline itself crashes, loses its disk, or gets attacked. That's normal — it's the part you only learn by running things — and it's also cheap to fix.</p>
+<div class="score">
+<div><b>Architecture &amp; boundaries</b><div class="bar"><i style="width:85%"></i></div><small>Clear layers, isolated failure domain, deterministic-first</small></div>
+<div><b>Data integrity</b><div class="bar"><i style="width:80%"></i></div><small>Idempotent ingest, locks, unique keys. No backups.</small></div>
+<div><b>AI safety</b><div class="bar"><i style="width:85%"></i></div><small>Budgets, fallback, cite-or-drop, injection tests</small></div>
+<div><b>Reliability / recovery</b><div class="bar"><i style="width:55%"></i></div><small>Stuck runs, single worker, no DB backups</small></div>
+<div><b>Security</b><div class="bar"><i style="width:65%"></i></div><small>Good basics; spoofable IP limit, default-token check</small></div>
+<div><b>Self-observability</b><div class="bar"><i style="width:25%"></i></div><small>Faultline barely monitors itself</small></div>
+<div><b>Testing</b><div class="bar"><i style="width:75%"></i></div><small>Unit + e2e + eval gate; no restore / failure tests</small></div>
+<div><b>Deployability</b><div class="bar"><i style="width:60%"></i></div><small>Charts tested on k3d; not yet run for real</small></div>
+</div>
+<p class="s" style="color:var(--muted);font-size:.9rem">Scores are a judgement to show where effort pays off most, not a measurement.</p>
+<h3>The five things that matter most</h3>
+<ol class="steps">
+<li><b>An investigation can get stuck "running" forever</b> after a worker crash, blocking that incident for good. <a href="#f-stuck">→ details</a></li>
+<li><b>Faultline's database has no backups</b> and lives on the node's local disk in Kubernetes. <a href="#f-backup">→</a></li>
+<li><b>Nothing alerts when Faultline itself is broken</b> (worker down, queue stuck). <a href="#r7">→</a></li>
+<li><b>The demo rate limit trusts a header the client controls</b> (<code>X-Forwarded-For</code>, first entry). <a href="#f-xff">→</a></li>
+<li><b>Production startup checks the session secret but not the webhook token</b>, which defaults to a value in the repo. <a href="#f-token">→</a></li>
+</ol>
+</section>
+
+<!-- r2 -->
+<section id="r2">
+<div class="num">02 · What's already strong</div>
+<h2>Give credit first: these are production-grade already</h2>
+<p>A reviewer who only lists problems is not useful. Knowing <i>why</i> these are good is what lets you defend them.</p>
+<div class="cards">
+<div><b><span class="st ex">EXISTS</span> Failure-domain isolation</b><p>Faultline shares no stateful infra with the target system (ADR 0002). The single most important design decision for a monitoring tool.</p></div>
+<div><b><span class="st ex">EXISTS</span> Idempotent ingest</b><p><code>ingest.py</code>: <code>UPSERT</code> on <code>(fingerprint, starts_at)</code> with a unique constraint (<code>alerts_instance_uq</code>), transitions computed from the previous status.</p></div>
+<div><b><span class="st ex">EXISTS</span> Store-then-queue webhook</b><p><code>routes/webhooks.py</code> returns 202 after a commit; slow work runs in jobs. Payload bounded (<code>max_length=1000</code> alerts).</p></div>
+<div><b><span class="st ex">EXISTS</span> Self-healing sweeps</b><p><code>sweep_ungrouped</code> re-queues alerts whose job was lost; <code>auto_resolve</code>, <code>refresh_evidence</code>, <code>demo_sweep</code> use <code>queueing_lock</code> so only one of each is ever pending.</p></div>
+<div><b><span class="st ex">EXISTS</span> Concurrency control</b><p>Grouping under an advisory lock + <code>SELECT … FOR UPDATE</code>; one investigation per incident via an advisory lock; resolve locks the row. Two people resolving at once is safe.</p></div>
+<div><b><span class="st ex">EXISTS</span> Graceful AI degradation</b><p><code>graph.py</code>: triage failure → hypothesize from existing evidence. <code>run_investigation</code> catches errors so the row is marked failed. No keys → clear message.</p></div>
+<div><b><span class="st ex">EXISTS</span> Persistent budgets &amp; cache</b><p><code>PgDailyUsage</code> and <code>PgCache</code> in <code>investigation.py</code>: the daily token budget survives restarts and is shared by all workers.</p></div>
+<div><b><span class="st ex">EXISTS</span> Evidence source independence</b><p><code>evidence.py</code>: Prometheus, Loki, Tempo, Grafana fetched independently; one failing is recorded in <code>failures</code> and doesn't block the rest.</p></div>
+<div><b><span class="st ex">EXISTS</span> Typed config, fail-fast</b><p><code>settings.py</code> (Pydantic settings, <code>SecretStr</code>, bounds like <code>ge=30</code>); production refuses the default session secret.</p></div>
+<div><b><span class="st ex">EXISTS</span> Keyset pagination &amp; indexes</b><p><code>incidents_opened_id_idx</code>, GIN on <code>services</code>, dedupe unique keys on events/evidence. Lists stay fast as data grows.</p></div>
+<div><b><span class="st ex">EXISTS</span> Tested delivery</b><p>e2e fault test, k3d Helm test, eval gate, gitleaks, CodeQL, non-root containers, SHA-tagged images, GitOps deploy branch.</p></div>
+<div><b><span class="st ex">EXISTS</span> Decisions written down</b><p>11 ADRs. Most projects — and many companies — don't have this.</p></div>
+</div>
+</section>
+
+<!-- r3 -->
+<section id="r3">
+<div class="num">03 · Architecture review</div>
+<h2>Components, responsibilities and where they couple</h2>
+<figure><svg viewBox="0 0 960 440" role="img" aria-label="Faultline runtime components">
+<text class="h" x="10" y="20">RUNTIME VIEW: FAULTLINE ONLY (what you'd deploy and operate)</text>
+<rect class="bx" x="10" y="50" width="160" height="56" rx="8"/><text class="c" x="90" y="74">Alertmanager</text><text class="c s" x="90" y="92">bearer token</text>
+<rect class="bx" x="10" y="140" width="160" height="56" rx="8"/><text class="c" x="90" y="164">Browser (React)</text><text class="c s" x="90" y="182">cookie + SSE</text>
+<rect class="bx fl" x="230" y="40" width="230" height="170" rx="10"/><text class="h" x="244" y="62">API PROCESS (uvicorn)</text>
+<text x="244" y="88">webhook → ingest</text><text x="244" y="110">REST: incidents, investigations</text><text x="244" y="132">auth (OAuth, sessions)</text><text x="244" y="154">SSE (1 DB conn per client)</text><text x="244" y="176">demo, costs</text><text class="s" x="244" y="198">pool 10 + 5 overflow</text>
+<rect class="bx fl" x="230" y="250" width="230" height="170" rx="10"/><text class="h" x="244" y="272">WORKER PROCESS (procrastinate)</text>
+<text x="244" y="298">queue ingest: group, resolve</text><text x="244" y="320">queue evidence: collect</text><text x="244" y="342">queue investigate: AI runs</text><text x="244" y="364">periodic: sweep, refresh,</text><text x="244" y="382">auto-resolve, demo stop</text><text class="s" x="244" y="404">1 replica, no probe</text>
+<rect class="bx am" x="530" y="150" width="190" height="130" rx="10"/><text class="c b" x="625" y="180">Postgres</text><text class="c s" x="625" y="202">data · jobs · NOTIFY</text><text class="c s" x="625" y="220">vectors · LLM cache</text><text class="c s" x="625" y="238">daily budget</text><text class="c s" x="625" y="262">1 pod · 2 Gi local disk</text>
+<rect class="bx" x="780" y="60" width="170" height="56" rx="8"/><text class="c" x="865" y="84">Prom · Loki · Tempo</text><text class="c s" x="865" y="102">Grafana (admin creds)</text>
+<rect class="bx" x="780" y="300" width="170" height="56" rx="8"/><text class="c" x="865" y="324">LLM providers</text><text class="c s" x="865" y="342">internet, rate-limited</text>
+<path class="ln" d="M170 78h58M170 168h58M460 125l68 50M460 335l68-60" marker-end="url(#m)"/>
+<path class="ln" d="M460 300C620 300 700 120 778 90" marker-end="url(#m)"/><path class="ln" d="M460 360C600 400 700 330 778 328" marker-end="url(#m)"/>
+<rect class="bx bad" x="530" y="320" width="190" height="56" rx="8"/><text class="c s" x="625" y="343">single points of failure:</text><text class="c s" x="625" y="361">DB pod, worker pod, node</text>
+</svg><figcaption>Two processes from one codebase (<code>faultline_api</code>), one database that does five jobs. That's a deliberate simplicity choice — the review below is about what it costs and when to change it.</figcaption></figure>
+
+<h3>Separation of concerns</h3>
+<div class="finding"><h4><span class="st ex">EXISTS</span> The investigator package boundary is the best-designed seam in the repo</h4>
+<p><code>apps/investigator</code> has no DB or HTTP framework code; the API injects <code>ToolRunner</code>, cache and daily usage through small <code>Protocol</code>s (<code>llm/cache.py</code>, <code>llm/budget.py</code>). That's <b>dependency inversion</b>: the AI can be tested with fakes and can't accidentally write to the DB. Keep this rule strict as the code grows.</p></div>
+<div class="finding"><h4><span class="st gap">GAP</span> Module-level global state in <code>jobs.py</code></h4>
+<p><code>settings = get_settings()</code>, <code>app = App(...)</code> and <code>_graph = ServiceGraphClient(...)</code> are created at import time, and <code>ServiceGraphClient</code> creates its own <code>httpx.AsyncClient</code> that is never closed. <code>main.py</code> imports <code>jobs</code>, so the API process also builds these.</p>
+<div class="row"><b>Why it matters</b><span>Import-time side effects make tests order-dependent (settings are cached before a test can override env), and leaked clients show up as "unclosed client" warnings and file-descriptor growth under long uptime.</span>
+<b>Recommend</b><span><span class="st should">SHOULD</span> Build the Procrastinate app in a small factory, and create shared HTTP clients in a lifespan/worker-startup hook that also closes them. Not urgent: it's a maintainability issue, not an outage.</span></div></div>
+<div class="finding"><h4><span class="st rec">RECOMMEND</span> Keep "one codebase, two processes" — it's the right shape</h4>
+<p>Splitting webhook, API and worker into separate services would add network contracts, deploys and versioning with no benefit at this scale. The rule of thumb: <b>split a service when it needs to scale, deploy or fail independently</b>. The API and worker already run as separate Deployments (<code>infra/helm/faultline/templates/workloads.yaml</code>), which gives the one split that matters.</p></div>
+
+<h3>Communication between components</h3>
+<table><tr><th>Link</th><th>Mechanism</th><th>Failure behaviour today</th><th>Verdict</th></tr>
+<tr><td>Alertmanager → API</td><td>HTTP webhook, bearer</td><td>Alertmanager retries on non-2xx; re-sends active alerts every <code>repeat_interval</code></td><td><span class="st ex">OK</span> at-least-once + idempotent receiver</td></tr>
+<tr><td>API → worker</td><td>Procrastinate jobs in Postgres</td><td>Durable; lost enqueue repaired by sweep (ADR 0013)</td><td><span class="st ex">OK</span></td></tr>
+<tr><td>Worker → API → browser</td><td><code>pg_notify</code> → LISTEN → SSE</td><td>Notifications sent while an API pod is down are lost; browsers reconnect (<code>retry: 3000</code>) but don't refetch what they missed</td><td><span class="st gap">GAP</span> small: refetch on reconnect</td></tr>
+<tr><td>Worker → Prom/Loki/Tempo</td><td>HTTP, 10 s / 30 s timeouts</td><td>Per-source failure recorded, others continue</td><td><span class="st ex">OK</span>; no retry/backoff</td></tr>
+<tr><td>Worker → LLMs</td><td>HTTP, fallback chain</td><td>Fallback + budgets; no circuit breaker (a dead provider is retried first every call)</td><td><span class="st wait">CAN WAIT</span></td></tr></table>
+<div class="finding"><h4><span class="st gap">GAP</span> SSE: missed events after a reconnect</h4>
+<div class="row"><b>Current</b><span><code>routes/events.py</code> sends only <code>kind</code> + ids; Postgres NOTIFY is fire-and-forget, so anything sent while the browser's connection was down is never replayed.</span>
+<b>Consequence</b><span>After an API restart or a laptop waking from sleep, an incident page can show stale hypotheses until the user reloads.</span>
+<b>Recommend</b><span><span class="st should">SHOULD</span> In <code>useLiveEvents.ts</code>, on the EventSource <code>open</code> event (which fires on every reconnect), invalidate all incident queries. One line, solves it — no need for event ids / replay logs.</span>
+<b>Verify</b><span>Open an incident, restart the API container, trigger a re-run; the page updates without manual reload.</span></div></div>
+</section>
+
+<!-- r4 -->
+<section id="r4">
+<div class="num">04 · API contracts &amp; database</div>
+<h2>Contracts between the parts, and the data that outlives them</h2>
+<div class="finding"><h4><span class="st gap">GAP</span> UI types are hand-written copies of the API schemas</h4>
+<div class="row"><b>Current</b><span><code>apps/api/src/faultline_api/schemas.py</code> (Pydantic) and <code>apps/web/src/types/*.ts</code> are maintained separately. FastAPI already publishes an OpenAPI schema; nothing consumes it.</span>
+<b>Consequence</b><span>Rename a field in the API, all Python tests pass, CI is green, and the UI silently shows <code>undefined</code>. With AI agents editing one side at a time this is the most likely regression class in the repo.</span>
+<b>Options</b><span>(a) generate TS types from OpenAPI (<code>openapi-typescript</code>) and fail CI if the committed file is stale; (b) a contract test that fetches <code>/openapi.json</code> and compares; (c) keep manual + review discipline.</span>
+<b>Recommend</b><span><span class="st should">SHOULD</span> (a). Cheap, mechanical, and turns a silent bug into a red build.</span>
+<b>Verify</b><span>Rename a field in <code>schemas.py</code>; <code>pnpm typecheck</code> fails.</span></div></div>
+<div class="finding"><h4><span class="st rec">RECOMMEND</span> API versioning: not yet</h4><p>Routes are <code>/api/...</code> without <code>/v1</code>. The only client is your own UI, deployed together. Versioning solves the problem of <i>external</i> clients you can't update — you don't have them. <span class="st wait">CAN WAIT</span> until a third party (CLI, Slack bot, another team) calls the API. The webhook path is the one external contract, and Alertmanager's format is fixed by Alertmanager.</p></div>
+<h3>Database design</h3>
+<figure><svg viewBox="0 0 900 250" role="img" aria-label="Tables and growth">
+<text class="h" x="10" y="20">WHICH TABLES GROW, AND HOW FAST</text>
+<rect class="bx" x="10" y="40" width="200" height="50" rx="6"/><text class="c" x="110" y="62">alerts</text><text class="c s" x="110" y="80">1 row / alert instance</text>
+<rect class="bx" x="230" y="40" width="200" height="50" rx="6"/><text class="c" x="330" y="62">incidents</text><text class="c s" x="330" y="80">slow</text>
+<rect class="bx bad" x="450" y="40" width="200" height="50" rx="6"/><text class="c" x="550" y="62">evidence</text><text class="c s" x="550" y="80">refreshed every minute per open incident</text>
+<rect class="bx" x="670" y="40" width="220" height="50" rx="6"/><text class="c" x="780" y="62">investigations + hypotheses</text><text class="c s" x="780" y="80">per run, with call logs (JSON)</text>
+<rect class="bx am" x="10" y="120" width="200" height="50" rx="6"/><text class="c" x="110" y="142">procrastinate_jobs</text><text class="c s" x="110" y="160">every job + 4 periodic/min</text>
+<rect class="bx am" x="230" y="120" width="200" height="50" rx="6"/><text class="c" x="330" y="142">LLM cache</text><text class="c s" x="330" y="160">one row per prompt</text>
+<rect class="bx" x="450" y="120" width="200" height="50" rx="6"/><text class="c" x="550" y="142">incident_events</text><text class="c s" x="550" y="160">deduped</text>
+<rect class="bx" x="670" y="120" width="220" height="50" rx="6"/><text class="c" x="780" y="142">demo_runs, llm_daily_usage</text><text class="c s" x="780" y="160">small</text>
+<text class="s" x="10" y="205">Red/amber = grows without bound today. Nothing deletes old rows. On a 2 Gi volume, "disk full" is a realistic failure after weeks of nightly chaos runs.</text>
+</svg></figure>
+<div class="finding"><h4><span class="st gap">GAP</span> No data retention</h4>
+<div class="row"><b>Current</b><span>No cleanup job for finished Procrastinate jobs, LLM cache rows, or evidence of resolved incidents. The 4 periodic tasks alone create ~5,800 job rows a day.</span>
+<b>Consequence</b><span>Disk fills (Postgres stops accepting writes = Faultline stops ingesting alerts); queries and backups get slower.</span>
+<b>Recommend</b><span><span class="st must">MUST</span> One daily periodic job: delete succeeded/failed Procrastinate jobs older than 7 days (Procrastinate ships a <code>remove_old_jobs</code> builtin task), LLM cache rows older than 30 days, and raw evidence payloads of incidents resolved > 90 days (keep incident, hypotheses, feedback). Plus an alert on DB disk usage > 80%.</span>
+<b>Verify</b><span>Run captures overnight; <code>SELECT pg_total_relation_size(...)</code> stays flat after the first week.</span></div></div>
+<div class="finding"><h4><span class="st rec">RECOMMEND</span> Migrations: adopt expand → migrate → contract</h4>
+<p>Alembic migrations exist with downgrades (<code>apps/api/migrations/versions</code>), run by a Kubernetes Job before pods start. The missing rule is <b>how</b> to write them once there are two versions of the API running at once during a rollout: never rename or drop a column in the same release that stops using it. Add a column → deploy code that writes both → backfill → deploy code that reads new → drop old. <span class="st should">SHOULD</span> write this into <code>CONTRIBUTING.md</code>, because an AI agent will happily do a rename in one migration.</p></div>
+</section>
+<!-- r5 -->
+<section id="r5">
+<div class="num">05 · Failure scenarios</div>
+<h2>How Faultline behaves when things go wrong</h2>
+<p>Experienced engineers review a system by walking through failures, not features. For each scenario: what the code does <i>today</i>, what that means, and the smallest fix.</p>
+<figure><svg viewBox="0 0 960 300" role="img" aria-label="Failure map">
+<text class="h" x="10" y="20">WHERE THINGS CAN FAIL (numbers match the scenarios below)</text>
+<rect class="bx" x="20" y="60" width="140" height="50" rx="8"/><text class="c" x="90" y="90">Alertmanager</text>
+<rect class="bx fl" x="230" y="60" width="140" height="50" rx="8"/><text class="c" x="300" y="90">API</text>
+<rect class="bx am" x="440" y="120" width="140" height="60" rx="8"/><text class="c" x="510" y="155">Postgres</text>
+<rect class="bx fl" x="230" y="190" width="140" height="50" rx="8"/><text class="c" x="300" y="220">Worker</text>
+<rect class="bx" x="650" y="60" width="150" height="50" rx="8"/><text class="c" x="725" y="90">Prom/Loki/Tempo</text>
+<rect class="bx" x="650" y="190" width="150" height="50" rx="8"/><text class="c" x="725" y="220">LLM providers</text>
+<rect class="bx soft" x="830" y="110" width="120" height="80" rx="8"/><text class="c" x="890" y="145">The node</text><text class="c s" x="890" y="165">(everything)</text>
+<path class="ln" d="M160 85h68M370 95l68 35M370 210l68-40M370 205C500 260 600 100 648 90M370 225h278"/>
+<g font-weight="700"><circle cx="195" cy="85" r="12" fill="var(--bad)"/><text class="c" x="195" y="90" fill="#fff" style="fill:#fff">8</text>
+<circle cx="510" cy="110" r="12" fill="var(--bad)"/><text class="c" x="510" y="115" style="fill:#fff">1</text>
+<circle cx="300" cy="250" r="12" fill="var(--bad)"/><text class="c" x="300" y="255" style="fill:#fff">2</text>
+<circle cx="725" cy="50" r="12" fill="var(--bad)"/><text class="c" x="725" y="55" style="fill:#fff">3</text>
+<circle cx="725" cy="250" r="12" fill="var(--bad)"/><text class="c" x="725" y="255" style="fill:#fff">4</text>
+<circle cx="890" cy="100" r="12" fill="var(--bad)"/><text class="c" x="890" y="105" style="fill:#fff">7</text>
+<circle cx="300" cy="50" r="12" fill="var(--bad)"/><text class="c" x="300" y="55" style="fill:#fff">6</text></g>
+</svg></figure>
+
+<div class="finding" id="f-db"><h4>1 · The database becomes unavailable</h4>
+<div class="row"><b>Today</b><span>Webhook requests fail with 500 (<code>pool_pre_ping</code> detects dead connections). Alertmanager retries the webhook and keeps re-sending active alerts, so <b>alerts are not lost</b> as long as the outage is shorter than Alertmanager's retry window. Worker jobs can't be fetched; nothing progresses. Readiness probe on the API is <code>/healthz</code>, which doesn't touch the DB, so Kubernetes keeps sending traffic to pods that can only fail.</span>
+<b>Gap</b><span>No readiness check that reflects DB health; no alert for "DB down"; no backups if the DB doesn't come back (#2 below).</span>
+<b>Production pattern</b><span>Separate <b>liveness</b> ("process alive, don't restart me") from <b>readiness</b> ("I can serve; route traffic to me"). Readiness checks dependencies the pod can't work without. Liveness must <i>not</i> check the DB, or a DB blip restarts every pod at once (a restart storm).</span>
+<b>Recommend</b><span><span class="st should">SHOULD</span> Add <code>/readyz</code> doing <code>SELECT 1</code> with a 1 s timeout; point the readiness probe at it, keep liveness on <code>/healthz</code>. Alert on DB unreachable.</span>
+<b>Verify</b><span><code>kubectl scale sts faultline-db --replicas=0</code>: API pods go NotReady (not restarted); scale back: they recover and Alertmanager's re-sends fill the gap.</span></div></div>
+
+<div class="finding" id="f-stuck"><h4>2 · The worker is killed in the middle of an investigation <span class="st must">MUST</span></h4>
+<div class="row"><b>Today</b><span><code>run_investigation</code> (<code>investigation.py</code>) marks the row <code>running</code>, then catches <code>Exception</code> to always write a final status. But an OOM kill or SIGKILL skips that code entirely, and a graceful shutdown raises <code>asyncio.CancelledError</code>, which is a <code>BaseException</code> and isn't caught. <code>investigate_task</code> has <code>retry=0</code>.</span>
+<b>Consequence</b><span>The row stays <code>running</code> forever. <code>request_investigation</code> (<code>jobs.py</code>) refuses to queue a new run while one is running, so <b>that incident can never be investigated again</b>, including via the Re-run button. Every deploy of the worker during a run can cause this.</span>
+<b>Production pattern</b><span>Any "in progress" state needs an owner and an expiry: a lease/heartbeat or a timeout reaper. Rule: <i>every state machine must have a path out of every non-terminal state that doesn't depend on the happy path.</i></span>
+<b>Recommend</b><span>ADR 0015: a periodic <code>reap_stale_investigations</code> (running &gt; 10 min or queued &gt; 30 min → failed "abandoned"), and wrap the run in <code>try/finally</code> that also handles <code>CancelledError</code>. Also give the worker a <code>terminationGracePeriodSeconds</code> longer than a typical run so rollouts drain.</span>
+<b>Verify</b><span>Test: create a run, set it <code>running</code> with <code>started_at</code> 11 min ago, run the reaper, assert failed and that <code>request_investigation</code> now succeeds. Manually: <code>docker kill</code> the worker mid-run.</span></div></div>
+
+<div class="finding"><h4>3 · Prometheus / Loki / Tempo are slow or down</h4>
+<div class="row"><b>Today</b><span><span class="st ex">EXISTS</span> per-source isolation in <code>EvidenceCollector</code>; 10 s timeout for evidence, 30 s in investigations; failures are logged as "failed sources". The service graph client has a 5 s timeout and a 60 s cache.</span>
+<b>Consequence</b><span>Incidents still open; evidence is partial. One subtle issue: if the service graph fetch fails, grouping has no topology. Check that it falls back to "same service only" rather than raising (otherwise <code>group_alert</code> retries 3 times then gives up and the sweep re-queues every minute).</span>
+<b>Recommend</b><span><span class="st should">SHOULD</span> Show "evidence incomplete: Loki unreachable" in the UI (data exists in logs, not surfaced), and keep the last good service graph instead of none. <span class="st wait">CAN WAIT</span> retries with backoff.</span></div></div>
+
+<div class="finding"><h4>4 · All LLM providers are down or rate-limited</h4>
+<div class="row"><b>Today</b><span><span class="st ex">EXISTS</span> fallback chain, per-run and daily budgets (stored in Postgres), triage degradation, failed status with reason. Incidents/evidence/timeline unaffected.</span>
+<b>Gap</b><span>During a provider outage every run walks the full chain from the dead provider first (extra latency per call). <code>refresh</code> of growing incidents can queue several runs quickly and burn the daily budget on one noisy incident.</span>
+<b>Recommend</b><span><span class="st wait">CAN WAIT</span> a simple circuit breaker (skip a provider for 60 s after N consecutive failures). <span class="st should">SHOULD</span> a per-incident cap (e.g. max 5 automatic runs per incident) so one flapping incident can't spend the whole day's budget.</span></div></div>
+
+<div class="finding"><h4>5 · The same operation runs more than once</h4>
+<div class="row"><b>Today</b><span><span class="st ex">EXISTS</span> Alert re-sends → upsert. Duplicate grouping jobs → alert row locked and re-checked. Duplicate evidence → <code>evidence_dedupe_uq</code>. Duplicate investigation requests → advisory lock + pending check. Duplicate demo stops → row lock. Duplicate feedback → unique (hypothesis, user).</span>
+<b>Verdict</b><span>This is the strongest area of the codebase. The principle to keep: <b>every job must be safe to run twice</b>, because Procrastinate (like every queue) is at-least-once.</span></div></div>
+
+<div class="finding"><h4>6 · Two users act on the same incident at once</h4>
+<div class="row"><b>Today</b><span><span class="st ex">EXISTS</span> <code>resolve_incident</code> takes <code>FOR UPDATE</code> and returns whether it changed anything; auto-resolve and a manual resolve can't both "win". Re-run is guarded by the advisory lock.</span>
+<b>Gap</b><span>A late alert can arrive for an incident a user just resolved; it opens a new incident (correct), but the two aren't linked. <span class="st wait">CAN WAIT</span> "reopened as #N" link.</span></div></div>
+
+<div class="finding"><h4>7 · The node (or the server) restarts unexpectedly</h4>
+<div class="row"><b>Today</b><span>Kubernetes restarts pods; Postgres data survives on the local volume; jobs are durable; periodic tasks resume. In-flight investigations hit scenario 2. If the <b>disk</b> is lost, everything is gone (scenario below).</span>
+<b>Recommend</b><span>Fix scenario 2 and add backups (ADR 0017). That makes a restart a non-event.</span></div></div>
+
+<div class="finding" id="f-backup"><h4>7b · The volume or VM is lost <span class="st must">MUST</span></h4>
+<div class="row"><b>Today</b><span>Faultline's Postgres is a single pod with a 2 Gi PVC (<code>storage.db</code> in <code>infra/helm/faultline/values.yaml</code>) on k3s <code>local-path</code> — a folder on the boot volume. No backup job exists anywhere in <code>infra/</code>.</span>
+<b>Consequence</b><span>Terraform and Argo CD can rebuild the platform in ~30 min, but incident history, feedback and the benchmark-relevant data are gone permanently.</span>
+<b>Recommend</b><span>ADR 0017: nightly <code>pg_dump</code> CronJob → OCI Object Storage (free 20 GB), 7 daily + 4 weekly, and a <b>tested restore</b>. Use OCI boot-volume backups as a second layer.</span>
+<b>Verify</b><span>A monthly (or CI) job restores the latest dump into a scratch DB, runs <code>alembic current</code> and counts incidents. A backup you've never restored is a hope, not a backup.</span></div></div>
+
+<div class="finding"><h4>8 · Alertmanager can't reach Faultline</h4>
+<div class="row"><b>Today</b><span>Alertmanager retries and keeps re-sending active alerts, so short outages self-heal. But nobody is told that Faultline is unreachable.</span>
+<b>Recommend</b><span><span class="st should">SHOULD</span> Alert on <code>alertmanager_notifications_failed_total{integration="webhook"}</code> increasing, routed to a receiver that is <i>not</i> Faultline (email/Telegram, free). See section 07.</span></div></div>
+
+<div class="finding"><h4>9 · A deployment fails</h4>
+<div class="row"><b>Today</b><span>Migration Job runs before pods; API/worker init containers wait until <code>alembic current</code> shows head. Argo CD syncs from the deploy branch with <code>selfHeal</code>. Target services use canaries; <b>Faultline itself uses plain Deployments</b>.</span>
+<b>Risks</b><span>(a) A failed migration blocks all new pods — good — but there's no documented "what now". (b) A destructive migration plus old pods still running = errors during rollout. (c) The web image's <code>latest</code> tag default in <code>values.yaml</code> means a local install may not match a commit.</span>
+<b>Recommend</b><span><span class="st should">SHOULD</span> Runbook: roll back = revert the image tag commit on the deploy branch; migrations must be backward-compatible (expand/contract) so rolling back code never needs a DB downgrade. Pin <code>image.tag</code> to a SHA everywhere outside local dev.</span></div></div>
+
+<div class="finding"><h4>10 · Traffic increases significantly</h4>
+<div class="row"><b>Alert storm</b><span><span class="st ex">EXISTS</span> tested: 500 alerts, 0 failures, p95 176 ms (<code>load/alert-storm.js</code>). Grouping is serialized (ADR 0012) — fine up to hundreds/s.</span>
+<b>Many UI users</b><span><span class="st gap">GAP</span> each open tab holds a dedicated Postgres connection for SSE (<code>routes/events.py</code>). Postgres defaults to 100 connections; API pool uses up to 15, worker more. ~70 open tabs on the public demo could exhaust connections and <b>take down alert ingestion</b> — a public page can starve the critical path.</span>
+<b>Recommend</b><span><span class="st must">MUST</span> before the public demo: one LISTEN connection per API process that fans out to SSE clients via in-memory queues, plus a cap on concurrent SSE clients (return 503 beyond it; the UI falls back to polling every 15 s). <b>Verify</b>: k6 opens 300 SSE connections; webhook p95 unchanged; <code>pg_stat_activity</code> count stays flat.</span>
+<b>Many open incidents</b><span><code>refresh_evidence</code> re-collects evidence for every open incident every minute — 20 open incidents × ~10 queries = 200 queries/min against Prometheus/Loki/Tempo, plus evidence rows. <span class="st should">SHOULD</span> refresh only incidents with activity in the last N minutes, or back off (1 → 5 min) as an incident ages.</span></div></div>
+</section>
+
+<!-- r6 -->
+<section id="r6">
+<div class="num">06 · Security review</div>
+<h2>Threat model first, then findings</h2>
+<figure><svg viewBox="0 0 900 230" role="img" aria-label="Trust boundaries">
+<text class="h" x="10" y="20">TRUST BOUNDARIES (dashed = untrusted input crosses here)</text>
+<rect class="bx bad" x="10" y="40" width="200" height="170" rx="10"/><text class="h" x="24" y="62">INTERNET</text><text x="24" y="90">visitors (demo)</text><text x="24" y="112">signed-in engineers</text><text x="24" y="134">GitHub OAuth</text><text x="24" y="156">LLM APIs</text>
+<rect class="bx fl" x="300" y="40" width="300" height="170" rx="10"/><text class="h" x="314" y="62">FAULTLINE</text><text x="314" y="90">API: auth, CSRF header, rate limits</text><text x="314" y="112">Worker: read-only tools</text><text x="314" y="134">DB: secrets never stored</text><text x="314" y="156">chaos token (demo only)</text>
+<rect class="bx bad" x="690" y="40" width="200" height="170" rx="10"/><text class="h" x="704" y="62">TELEMETRY</text><text x="704" y="90">log lines, labels,</text><text x="704" y="112">trace attributes:</text><text x="704" y="134">attacker-influenced</text><text x="704" y="156">→ data block only</text>
+<path class="ln bad" d="M210 120h88M690 120h-88"/>
+</svg></figure>
+<div class="finding" id="f-xff"><h4><span class="st must">MUST</span> Demo rate limit can be bypassed by spoofing <code>X-Forwarded-For</code></h4>
+<div class="row"><b>Current</b><span><code>routes/demo.py</code> <code>client_ip()</code> takes the <b>first</b> entry of <code>X-Forwarded-For</code>. Proxies <i>append</i> to that header, so the first entry is whatever the client sent.</span>
+<b>Attack</b><span><code>curl -H "X-Forwarded-For: 1.2.3.$RANDOM" -X POST …/api/demo/faults</code> gets a fresh "visitor" every request. The global "one fault at a time" + cooldown still hold, so impact is a griefer keeping the demo permanently broken for everyone.</span>
+<b>Recommend</b><span>Take the entry added by <i>your</i> proxy: the last one (one trusted hop: Traefik), or configure Traefik/uvicorn with <code>--forwarded-allow-ips</code> and use <code>request.client.host</code>. Traefik's own per-IP limit on <code>/api/demo</code> uses the real peer address, so it remains a backstop.</span>
+<b>Verify</b><span>Unit test: header <code>"evil, 10.0.0.9"</code> from proxy → visitor is <code>10.0.0.9</code>.</span></div></div>
+<div class="finding" id="f-token"><h4><span class="st must">MUST</span> Production allows the default webhook token</h4>
+<div class="row"><b>Current</b><span><code>main.py</code> refuses to start in production with the default <code>SESSION_SECRET</code>, but <code>ALERT_WEBHOOK_TOKEN</code> defaults to <code>local-dev-webhook-token</code> (in <code>settings.py</code>, <code>.env.example</code> and Helm <code>devSecrets</code>). The same applies to <code>DEMO_IP_SALT</code> (empty salt = IP hashes are reversible by brute force over IPv4).</span>
+<b>Attack</b><span>Anyone who read the repo can post fake alerts: create incidents, trigger investigations, spend the LLM budget.</span>
+<b>Recommend</b><span>Generalize the startup check: in production, refuse to start if any secret equals its default or is empty when the feature that needs it is on (webhook token always; IP salt if demo enabled; automation token if set must be ≥32 chars).</span>
+<b>Verify</b><span><code>test_settings.py</code>: production + default webhook token → <code>RuntimeError</code>.</span></div></div>
+<div class="finding"><h4><span class="st should">SHOULD</span> Least privilege toward Grafana</h4><p>The API reads deploy annotations with <code>GRAFANA_ADMIN_USER/PASSWORD</code>. If the API is compromised, so is Grafana admin. Create a Grafana <b>service account with Viewer role</b> and use its token. Same principle for the database: the app user should not be a superuser (it needs to create extensions only at migration time — use a separate migration role if you want to go further).</p></div>
+<div class="finding"><h4><span class="st should">SHOULD</span> The automation token is a full user</h4><p><code>auth.py</code>: a request with the automation bearer token becomes user <code>chaos-lab</code>, which passes <code>signed_in_user</code> — it can resolve incidents and re-run investigations, not just read context. Scope it: a dependency that allows the automation user only on the routes the Chaos Lab needs.</p></div>
+<div class="finding"><h4><span class="st wait">CAN WAIT</span> Rate limiting on login and webhook</h4><p>The webhook requires a secret and is bounded to 1,000 alerts per request; OAuth is delegated to GitHub. Add Traefik rate limits here only if you see abuse in logs. Doing it now is security theatre relative to the items above.</p></div>
+<div class="finding"><h4><span class="st ex">EXISTS</span> Already right — keep it</h4><p>Constant-time token compares; HTTP-only cookies with <code>Secure</code> derived from an https base URL and <code>SameSite=Lax</code>; OAuth <code>state</code>; CSRF header on writes; CORS limited to the UI origin and GET/POST; secrets as <code>SecretStr</code>; gitleaks + CodeQL; non-root containers; demo stores only salted IP hashes; telemetry kept out of instructions.</p></div>
+</section>
+
+<!-- r7 -->
+<section id="r7">
+<div class="num">07 · Observing Faultline itself</div>
+<h2>Who watches the watcher?</h2>
+<div class="analogy"><span class="ic">🚒</span><p>A fire station needs its own smoke detector. Today Faultline is a tool for finding outages that would not notice its own outage: if the worker pod crashes, alerts keep arriving, get stored, and silently never become incidents.</p></div>
+<div class="finding"><h4><span class="st gap">GAP</span> What's missing, verified</h4>
+<div class="row"><b>Metrics</b><span>No Prometheus metrics from the API or worker (no instrumentation library in <code>apps/api/pyproject.toml</code>).</span>
+<b>Traces</b><span><code>apps/investigator</code> depends on <code>opentelemetry-api</code> only; without an SDK configured, the <code>llm.*</code> spans in <code>llm/client.py</code> are no-ops. ADR 0004/0008 say "every call is traced" — true in code, not in effect.</span>
+<b>Logs</b><span>Plain <code>logging</code> text; no request id / trace id / incident id fields to search by.</span>
+<b>Alerts</b><span><code>observability/prometheus/rules/</code> covers the target system only. ADR 0002's "Faultline must monitor its own queue depth and job latency" was never built.</span>
+<b>Probes</b><span>Worker Deployment has no probe; a hung worker is never restarted.</span></div></div>
+<h3>The minimum useful set (ADR 0016)</h3>
+<table><tr><th>Signal</th><th>Why this one</th><th>Alert when</th></tr>
+<tr><td>Oldest pending job age per queue (<code>procrastinate_jobs</code> where status='todo')</td><td>One number that catches "worker dead", "worker stuck" and "worker too slow"</td><td>&gt; 2 min on <code>ingest</code></td></tr>
+<tr><td>Webhook requests by status + latency</td><td>The front door</td><td>5xx ratio &gt; 5% for 5 min</td></tr>
+<tr><td>Investigations by final status</td><td>AI health</td><td>failed ratio &gt; 50% over 1 h</td></tr>
+<tr><td>LLM tokens today / daily budget</td><td>Silent cost-out</td><td>&gt; 80%</td></tr>
+<tr><td>DB up, disk usage, connections used</td><td>Ingestion depends on it</td><td>down 1 min; disk &gt; 80%; conns &gt; 80%</td></tr>
+<tr><td>Alertmanager webhook notification failures</td><td>"Faultline unreachable"</td><td>any increase over 5 min</td></tr>
+<tr><td>Dead-man's switch (Watchdog → external heartbeat)</td><td>Everything, including Prometheus, is down</td><td>heartbeat missed (external service alerts you)</td></tr></table>
+<p><b>Critical routing rule:</b> Faultline's own alerts must go to a separate Alertmanager receiver (email/Telegram), never to Faultline's webhook — otherwise a broken Faultline is asked to investigate itself.</p>
+<p><b>Cheapest implementation:</b> a <code>/metrics</code> endpoint via <code>prometheus-client</code> (or OTel SDK + FastAPI/SQLAlchemy/httpx instrumentation), a periodic job that exports queue ages as gauges, and JSON logs with <code>incident_id</code>/<code>investigation_id</code>. Verify by killing the worker: an alert reaches your phone within ~3 minutes.</p>
+</section>
+
+<!-- r8 -->
+<section id="r8">
+<div class="num">08 · Testing strategy</div>
+<h2>What's tested, and the shape of what isn't</h2>
+<figure><svg viewBox="0 0 900 260" role="img" aria-label="Test pyramid">
+<polygon points="450,20 600,110 300,110" class="bx good"/><text class="c" x="450" y="80">e2e: fault → incident</text><text class="c s" x="450" y="98">k3d Helm smoke ✓</text>
+<polygon points="300,115 600,115 700,175 200,175" class="bx good"/><text class="c" x="450" y="142">integration: Testcontainers Postgres</text><text class="c s" x="450" y="160">ingest+grouping, demo, investigation ✓</text>
+<polygon points="200,180 700,180 800,240 100,240" class="bx good"/><text class="c" x="450" y="207">unit: grouping, verify, budget, cache, evidence ✓</text><text class="c s" x="450" y="225">+ eval gate (replay) ✓ · Prometheus rule tests ✓</text>
+<rect class="bx bad" x="720" y="20" width="170" height="120" rx="8"/><text class="h" x="732" y="40">MISSING</text><text class="s" x="732" y="62">failure tests (kill worker,</text><text class="s" x="732" y="78">DB down, source down)</text><text class="s" x="732" y="98">backup restore test</text><text class="s" x="732" y="114">API↔UI contract test</text><text class="s" x="732" y="130">migration up→down→up</text>
+</svg></figure>
+<table><tr><th>Add</th><th>Catches</th><th>Priority</th></tr>
+<tr><td>Stale-run reaper test + <code>CancelledError</code> test</td><td>Scenario 2</td><td><span class="st must">MUST</span></td></tr>
+<tr><td>Settings test: production rejects default secrets</td><td>Shipping with repo defaults</td><td><span class="st must">MUST</span></td></tr>
+<tr><td>OpenAPI → TS types, CI diff check</td><td>Silent UI/API drift</td><td><span class="st should">SHOULD</span></td></tr>
+<tr><td>Migration test: <code>upgrade head → downgrade -1 → upgrade head</code> on Testcontainers</td><td>Broken downgrades you only discover during an incident</td><td><span class="st should">SHOULD</span></td></tr>
+<tr><td>"Dependency down" integration tests: Loki 500s, Tempo timeout → incident still opens</td><td>Regression in per-source isolation</td><td><span class="st should">SHOULD</span></td></tr>
+<tr><td>Restore drill job</td><td>Backups that don't work</td><td><span class="st should">SHOULD</span> (with backups)</td></tr>
+<tr><td>SSE load test (k6, 300 clients)</td><td>Connection exhaustion</td><td><span class="st must">MUST</span> before public demo</td></tr>
+<tr><td>Property-based tests on grouping (Hypothesis)</td><td>Edge cases in time/graph logic</td><td><span class="st wait">CAN WAIT</span></td></tr></table>
+<p><b>Principle:</b> a test exists to make a specific bug impossible to ship again. When you fix any finding in this report, write the test first and watch it fail — that proves the test can actually see the bug.</p>
+</section>
+<!-- r9 -->
+<section id="r9">
+<div class="num">09 · How to make decisions</div>
+<h2>A repeatable way to evaluate any technical choice</h2>
+<p>You don't need to know the "right" answer in advance. You need a process that gets to a defensible answer and tells you when to change it.</p>
+<figure><svg viewBox="0 0 960 400" role="img" aria-label="Decision process">
+<rect class="bx am" x="20" y="20" width="200" height="60" rx="8"/><text class="c b" x="120" y="45">1 · Name the problem</text><text class="c s" x="120" y="64">not the technology</text>
+<rect class="bx" x="260" y="20" width="200" height="60" rx="8"/><text class="c b" x="360" y="45">2 · State constraints</text><text class="c s" x="360" y="64">₹0, 1 node, 1 engineer…</text>
+<rect class="bx" x="500" y="20" width="200" height="60" rx="8"/><text class="c b" x="600" y="45">3 · List 2–4 real options</text><text class="c s" x="600" y="64">incl. "do nothing"</text>
+<rect class="bx" x="740" y="20" width="200" height="60" rx="8"/><text class="c b" x="840" y="45">4 · Score on what matters</text><text class="c s" x="840" y="64">for THIS system</text>
+<path class="ln" d="M220 50h38M460 50h38M700 50h38" marker-end="url(#m)"/>
+<path class="ln" d="M840 80v40" marker-end="url(#m)"/>
+<polygon points="840,125 960,185 840,245 720,185" class="bx fl"/><text class="c b" x="840" y="180">Easy to</text><text class="c b" x="840" y="196">reverse?</text>
+<rect class="bx good" x="500" y="160" width="190" height="56" rx="8"/><text class="c b" x="595" y="183">Yes: pick the simplest</text><text class="c s" x="595" y="202">decide fast, move on</text>
+<path class="ln good" d="M720 185h-28" marker-end="url(#g)"/>
+<rect class="bx am" x="740" y="290" width="200" height="70" rx="8"/><text class="c b" x="840" y="315">No: slow down</text><text class="c s" x="840" y="333">prototype, measure,</text><text class="c s" x="840" y="349">write an ADR</text>
+<path class="ln am" d="M840 245v43" marker-end="url(#a)"/>
+<rect class="bx" x="260" y="290" width="440" height="70" rx="8"/><text class="c b" x="480" y="315">5 · Write: decision, trade-off, and "revisit when…"</text><text class="c s" x="480" y="335">a measurable trigger (latency, volume, team size, cost),</text><text class="c s" x="480" y="350">not "when we scale"</text>
+<path class="ln" d="M740 325h-38" marker-end="url(#m)"/>
+<rect class="bx" x="20" y="290" width="200" height="70" rx="8"/><text class="c b" x="120" y="315">6 · Watch the trigger</text><text class="c s" x="120" y="335">a metric or alert tells</text><text class="c s" x="120" y="350">you when to revisit</text>
+<path class="ln" d="M260 325h-38" marker-end="url(#m)"/>
+</svg></figure>
+<h3>The questions behind step 4</h3>
+<div class="cards">
+<div><b>What fails, and how loudly?</b><p>Prefer options that fail visibly and partially over ones that fail silently or totally.</p></div>
+<div><b>Who operates it at 3 a.m.?</b><p>Every component is something you must upgrade, back up, monitor and understand. Operational cost usually beats license cost.</p></div>
+<div><b>What's the real load?</b><p>Use numbers. "Kafka scales" is irrelevant at 10 alerts/min.</p></div>
+<div><b>How do we know it worked?</b><p>If you can't name a test or metric that proves the choice is right, you're choosing on vibes.</p></div>
+<div><b>What does it lock in?</b><p>Data formats, public APIs and storage engines are hard to change. Libraries behind an interface are easy.</p></div>
+<div><b>What's the cheapest thing that could work?</b><p>Start there; the ADR's revisit trigger tells you when it stops working.</p></div>
+</div>
+<div class="say">For each decision I can tell you the problem, the options I rejected and why, what we gave up, and the measurable condition under which I'd change my mind.</div>
+</section>
+
+<!-- r10 -->
+<section id="r10">
+<div class="num">10 · Decision-by-decision</div>
+<h2>Every significant decision in Faultline, weighed</h2>
+
+<h3>A · Job queue: Procrastinate on Postgres (ADR 0002)</h3>
+<div class="tw"><table><tr><th></th><th>Procrastinate / Postgres ✓</th><th>Celery + Redis</th><th>RabbitMQ</th><th>Temporal</th></tr>
+<tr><td>Problem fit</td><td>Durable jobs, transactional with data</td><td>High-throughput tasks</td><td>Messaging between services</td><td>Long multi-step workflows</td></tr>
+<tr><td>New components</td><td>0</td><td>1 (Redis)</td><td>1</td><td>2+ (server + DB)</td></tr>
+<tr><td>Throughput</td><td>hundreds–low thousands jobs/s</td><td>very high</td><td>very high</td><td>high</td></tr>
+<tr><td>Durability</td><td>Postgres WAL</td><td>depends on Redis config</td><td>durable queues</td><td>durable</td></tr>
+<tr><td>Failure isolation</td><td>shares Faultline's DB (good: no target infra)</td><td>new failure point</td><td>if shared with target: blind during its outage</td><td>separate</td></tr></table></div>
+<p><b>Gain:</b> fewest moving parts, one backup covers jobs and data. <b>Sacrifice:</b> DB load and throughput ceiling; the DB is now a bigger single point of failure (hence backups matter more). <b>Becomes worse when:</b> sustained &gt; ~1,000 jobs/s, or jobs must be consumed by other services. <b>Verdict for Faultline:</b> keep.</p>
+
+<h3>B · Grouping: deterministic rules + one global lock (ADR 0007, 0012)</h3>
+<p><b>Problem:</b> one outage must become one incident, even with concurrent workers. <b>Alternatives:</b> LLM-based grouping (flexible, but slow, costly and non-deterministic on the critical path); ML clustering (needs training data you don't have yet); per-service locks (more parallel, race-prone). <b>Gain:</b> explainable and correct. <b>Sacrifice:</b> 1-hop topology misses long chains; serialized throughput. <b>Revisit when:</b> the benchmark's "grouped correctly" rate is below ~90%, or grouping p95 &gt; 5 s.</p>
+
+<h3>C · Live updates: NOTIFY → SSE</h3>
+<figure><svg viewBox="0 0 900 220" role="img" aria-label="Live update decision tree">
+<polygon points="150,20 290,70 150,120 10,70" class="bx fl"/><text class="c" x="150" y="66">Does the browser</text><text class="c" x="150" y="82">send data back live?</text>
+<rect class="bx" x="340" y="10" width="200" height="44" rx="6"/><text class="c" x="440" y="37">Yes → WebSockets</text>
+<path class="ln" d="M290 70L338 32" marker-end="url(#m)"/>
+<polygon points="440,90 590,140 440,190 290,140" class="bx fl"/><text class="c" x="440" y="135">&lt; 1 update / 10 s</text><text class="c" x="440" y="151">and few users?</text>
+<path class="ln" d="M150 120C150 140 200 140 288 140" marker-end="url(#m)"/><text class="s" x="170" y="155">no</text>
+<rect class="bx" x="640" y="100" width="250" height="40" rx="6"/><text class="c" x="765" y="125">Yes → polling (simplest)</text>
+<rect class="bx good" x="640" y="160" width="250" height="44" rx="6"/><text class="c b" x="765" y="180">No → SSE ✓ Faultline</text><text class="c s" x="765" y="196">one-way, near-real-time</text>
+<path class="ln" d="M590 140L638 120M590 140L638 180" marker-end="url(#m)"/>
+</svg></figure>
+<p>SSE is the right call. The <b>implementation</b> (one DB connection per client) is what needs to change before many users (scenario 10). Note the distinction: a good decision with a naive implementation. Reviews should separate the two.</p>
+
+<h3>D · Evidence snapshots in Postgres</h3>
+<p><b>Problem:</b> citations need stable ids; evals need reproducibility; backends expire data. <b>Alternative:</b> store only queries and re-run them (tiny storage, but results change and disappear). <b>Gain:</b> reproducible, citable incidents. <b>Sacrifice:</b> storage growth → needs retention (section 04). <b>Revisit when:</b> evidence is &gt; 50% of DB size: move large payloads to object storage, keep metadata in Postgres.</p>
+
+<h3>E · Investigator: fixed graph, own LLM layer (ADR 0003, 0008)</h3>
+<p><b>Gain:</b> bounded cost/latency, safety logic you own and test. <b>Sacrifice:</b> can't follow an unexpected lead with a 3rd round of queries; you maintain provider adapters yourself. <b>Revisit when:</b> the benchmark shows misses that a second tool round would fix (measure: "correct cause needed evidence not collected"). That's the data-driven way to justify an agent loop.</p>
+
+<h3>F · Free LLM tiers (ADR 0004)</h3>
+<p><b>Gain:</b> ₹0. <b>Sacrifice:</b> rate limits, model churn, prompts may train models. <b>Hard line:</b> the moment Faultline reads <i>real</i> company telemetry, free tiers are unacceptable (data handling), not just unreliable. Switching is a config change because of the provider layer — that's the payoff of decision E.</p>
+
+<h3>G · Database hosting: in-cluster Postgres vs managed (ADR 0017)</h3>
+<div class="tw"><table><tr><th></th><th>In-cluster pod + pg_dump ✓ now</th><th>CloudNativePG operator</th><th>Managed (Neon/Supabase/RDS/OCI)</th></tr>
+<tr><td>Cost</td><td>₹0</td><td>₹0</td><td>free tiers small; paid otherwise</td></tr>
+<tr><td>Backups / PITR</td><td>daily dump (RPO 24 h)</td><td>WAL archive (RPO minutes)</td><td>built in</td></tr>
+<tr><td>HA</td><td>none</td><td>possible with replicas (needs nodes)</td><td>built in</td></tr>
+<tr><td>Ops burden</td><td>low but manual</td><td>learn an operator</td><td>lowest</td></tr>
+<tr><td>pgvector + LISTEN/NOTIFY</td><td>yes</td><td>yes</td><td>check: some poolers break LISTEN</td></tr></table></div>
+<p>Watch the last row: Faultline depends on <code>LISTEN/NOTIFY</code> and session-level advisory locks semantics. Many managed Postgres offerings put PgBouncer in <i>transaction</i> mode in front, which breaks LISTEN. This is exactly the kind of coupling an ADR should name before you migrate.</p>
+
+<h3>H · Platform: single-node k3s (ADR 0010)</h3>
+<div class="tw"><table><tr><th></th><th>docker compose on a VM</th><th>k3s single node ✓</th><th>Managed K8s (OKE/GKE)</th></tr>
+<tr><td>Complexity</td><td>lowest</td><td>medium</td><td>medium, less ops</td></tr>
+<tr><td>Self-healing, rollouts, probes</td><td>restart policies only</td><td>yes</td><td>yes</td></tr>
+<tr><td>GitOps, canaries, Chaos Mesh</td><td>no</td><td>yes</td><td>yes</td></tr>
+<tr><td>HA</td><td>no</td><td>no</td><td>yes (multi-node)</td></tr>
+<tr><td>Cost</td><td>₹0</td><td>₹0</td><td>control plane / nodes cost</td></tr></table></div>
+<p>Honest assessment: if the goal were only "host Faultline reliably", compose on a VM is enough. k3s is justified here by Chaos Mesh, canary-generated incidents and the learning goal. Recognising that distinction is a senior skill — "we chose the more complex option deliberately, for these reasons".</p>
+
+<h3>I · Sessions: stateless signed cookie (ADR 0014)</h3>
+<p><b>Gain:</b> no session store, any replica can serve any request. <b>Sacrifice:</b> no per-session revoke (rotate secret = log everyone out), binary roles. Allow-list check on every request partly compensates. <b>Revisit:</b> multiple teams/roles.</p>
+</section>
+
+<!-- r11 -->
+<section id="r11">
+<div class="num">11 · Reversibility map</div>
+<h2>One-way doors vs two-way doors</h2>
+<p>Amazon's framing: <b>two-way doors</b> (easy to undo) should be decided fast by whoever is closest; <b>one-way doors</b> deserve slow, careful thought. Most of an AI agent's suggestions are two-way doors — your attention belongs on the one-way ones.</p>
+<figure><svg viewBox="0 0 900 340" role="img" aria-label="Reversibility vs impact">
+<path class="ln" d="M60 300h800M60 300V20"/>
+<text class="s" x="460" y="330" text-anchor="middle">cost to reverse →</text><text class="s" x="20" y="160" transform="rotate(-90 20 160)">impact if wrong →</text>
+<rect x="470" y="20" width="390" height="140" rx="8" fill="color-mix(in srgb,var(--bad) 10%,transparent)"/><text class="h" x="480" y="40">ONE-WAY: think slowly, ADR</text>
+<rect x="60" y="160" width="400" height="140" rx="8" fill="color-mix(in srgb,var(--good) 10%,transparent)"/><text class="h" x="70" y="180">TWO-WAY: decide fast</text>
+<g class="s">
+<circle cx="560" cy="70" r="5" fill="var(--bad)"/><text x="570" y="74">cloud provider + platform</text>
+<circle cx="700" cy="95" r="5" fill="var(--bad)"/><text x="710" y="99">DB engine (Postgres)</text>
+<circle cx="640" cy="125" r="5" fill="var(--bad)"/><text x="650" y="129">data model / evidence ids</text>
+<circle cx="760" cy="150" r="5" fill="var(--bad)"/><text x="770" y="154">Python for core</text>
+<circle cx="520" cy="140" r="5" fill="var(--accent)"/><text x="530" y="144">job queue</text>
+<circle cx="330" cy="60" r="5" fill="var(--accent)"/><text x="340" y="64">read-only principle (product)</text>
+<circle cx="260" cy="110" r="5" fill="var(--accent)"/><text x="270" y="114">auth model</text>
+<circle cx="120" cy="200" r="5" fill="var(--good)"/><text x="130" y="204">LLM provider order</text>
+<circle cx="140" cy="230" r="5" fill="var(--good)"/><text x="150" y="234">LangGraph</text>
+<circle cx="300" cy="205" r="5" fill="var(--good)"/><text x="310" y="209">SSE vs polling</text>
+<circle cx="240" cy="255" r="5" fill="var(--good)"/><text x="250" y="259">grouping window / rules</text>
+<circle cx="110" cy="280" r="5" fill="var(--good)"/><text x="120" y="284">UI library choices</text>
+</g></svg><figcaption>The read-only principle is cheap to reverse technically but expensive in trust: once users rely on "it never acts", changing that is a product decision, not a code change.</figcaption></figure>
+<p><b>Why some are hard:</b> data outlives code. Changing the evidence id format breaks every stored citation and every golden; changing the database means migrating live data and every SQL-specific feature you used (<code>LISTEN</code>, advisory locks, <code>ON CONFLICT</code>, pgvector, GIN indexes). <b>Why some are easy:</b> they sit behind an interface you own — <code>Provider</code>, <code>ResponseCache</code>, <code>ToolRunner</code>, <code>choose_incident()</code>. <i>Designing interfaces around volatile choices is how you turn one-way doors into two-way doors.</i></p>
+</section>
+
+<!-- r12 -->
+<section id="r12">
+<div class="num">12 · ADRs added</div>
+<h2>What I wrote into <code>docs/adr/</code></h2>
+<p>All existing ADRs were already good. I added the decisions that were made in code but never written down, and three proposals from this review. The template now includes <b>Reversibility</b>, <b>Trade-offs</b> and <b>Revisit when</b>, and <code>docs/adr/README.md</code> indexes every ADR with its revisit trigger — so you can see in one table when each decision should be reopened.</p>
+<table><tr><th>ADR</th><th>Status</th><th>Why it needed writing</th></tr>
+<tr><td>0012 Serialized grouping</td><td>accepted</td><td>The global advisory lock is a real throughput/correctness trade-off hidden in 3 lines of <code>incidents.py</code></td></tr>
+<tr><td>0013 Enqueue after commit + sweep</td><td>accepted</td><td>ADR 0002/0007 say "same transaction"; the code does after-commit + sweep. Docs and code disagreed.</td></tr>
+<tr><td>0014 Stateless sessions</td><td>accepted</td><td>Revocation limits were implicit</td></tr>
+<tr><td>0015 Investigation run lifecycle</td><td>proposed</td><td>Fixes stuck "running" runs</td></tr>
+<tr><td>0016 Self-observability</td><td>proposed</td><td>Promised in ADR 0002, never built</td></tr>
+<tr><td>0017 Database durability</td><td>proposed</td><td>No backups today</td></tr></table>
+<p><b>Still undocumented but worth an ADR when you touch them:</b> data retention policy (part of 0017 now), API/UI contract generation, how Faultline's own alerts are routed, and evidence id format (it's effectively a public contract for citations and goldens).</p>
+<div class="analogy"><span class="ic">📒</span><p>The test of a good ADR: six months from now, an AI agent suggests "let's switch to Celery". You open ADR 0002, read the revisit trigger (&gt;1k jobs/s), check your metric (12 jobs/min), and say no in 30 seconds — without trusting either your memory or the agent.</p></div>
+</section>
+<!-- r13 -->
+<section id="r13">
+<div class="num">13 · Infrastructure plan</div>
+<h2>What production looks like for Faultline, layer by layer</h2>
+<figure><svg viewBox="0 0 960 560" role="img" aria-label="Production infrastructure">
+<rect class="bx" x="10" y="10" width="200" height="50" rx="8"/><text class="c" x="110" y="32">Users / visitors</text><text class="c s" x="110" y="50">HTTPS</text>
+<rect class="bx" x="230" y="10" width="200" height="50" rx="8"/><text class="c" x="330" y="32">DuckDNS</text><text class="c s" x="330" y="50">name → public IP</text>
+<rect class="bx" x="740" y="10" width="210" height="50" rx="8"/><text class="c" x="845" y="32">GitHub</text><text class="c s" x="845" y="50">repo · Actions · GHCR images</text>
+<rect class="bx soft" x="10" y="80" width="940" height="400" rx="12"/><text class="h" x="24" y="102">ORACLE CLOUD · VCN · public subnet · security list: 80/443 open, 22 &amp; 6443 from your IP only</text>
+<rect class="bx" x="30" y="115" width="900" height="350" rx="10"/><text class="h" x="44" y="136">VM.Standard.A1.Flex · 4 OCPU · 24 GB · arm64 · k3s (single node)</text>
+<rect class="bx am" x="50" y="150" width="200" height="50" rx="8"/><text class="c" x="150" y="172">Traefik ingress</text><text class="c s" x="150" y="190">TLS (cert-manager), rate limits</text>
+<rect class="bx fl" x="280" y="150" width="300" height="140" rx="10"/><text class="h" x="294" y="172">ns faultline</text><text x="294" y="196">web (nginx) · api · worker</text><text x="294" y="218">migrate Job · Postgres (PVC)</text><text class="s" x="294" y="240">+ ADD: pg_dump CronJob → bucket</text><text class="s" x="294" y="258">+ ADD: /metrics, /readyz, worker probe</text><text class="s" x="294" y="276">1 replica each (accepted for now)</text>
+<rect class="bx" x="600" y="150" width="310" height="60" rx="8"/><text class="h" x="614" y="172">ns observability</text><text class="s" x="614" y="194">Prometheus+AM · Loki · Tempo · Grafana · OTel</text>
+<rect class="bx" x="600" y="220" width="310" height="60" rx="8"/><text class="h" x="614" y="242">ns target</text><text class="s" x="614" y="264">shop services, Postgres, Redis, RabbitMQ, k6</text>
+<rect class="bx" x="50" y="220" width="200" height="70" rx="8"/><text class="h" x="64" y="242">ns argocd</text><text class="s" x="64" y="262">pulls GitHub deploy branch,</text><text class="s" x="64" y="278">decrypts SOPS (KSOPS)</text>
+<rect class="bx" x="50" y="310" width="200" height="60" rx="8"/><text class="h" x="64" y="332">ns chaos-mesh</text><text class="s" x="64" y="352">pod kill, network, stress</text>
+<rect class="bx bad" x="280" y="310" width="630" height="60" rx="8"/><text class="h" x="294" y="332">ADD: resource requests AND limits for every pod · ResourceQuota for target + chaos</text><text class="s" x="294" y="352">so a memory_leak fault in the shop can't OOM-kill Faultline's Postgres on the same node</text>
+<rect class="bx" x="50" y="390" width="860" height="60" rx="8"/><text class="h" x="64" y="412">NODE DISK</text><text class="s" x="64" y="432">boot volume: OS, images, local-path PVCs (all Postgres + Prometheus + Loki data) · ADD: alert at 80% · OCI volume backup policy</text>
+<rect class="bx good" x="30" y="495" width="300" height="50" rx="8"/><text class="c" x="180" y="517">OCI Object Storage (free 20 GB)</text><text class="c s" x="180" y="535">Terraform state · DB dumps</text>
+<rect class="bx good" x="360" y="495" width="280" height="50" rx="8"/><text class="c" x="500" y="517">External heartbeat (free)</text><text class="c s" x="500" y="535">dead-man's switch</text>
+<rect class="bx good" x="670" y="495" width="280" height="50" rx="8"/><text class="c" x="810" y="517">Alert receiver (email/Telegram)</text><text class="c s" x="810" y="535">for Faultline's own alerts</text>
+<path class="ln" d="M110 60v88" marker-end="url(#m)"/>
+</svg><figcaption>Green boxes outside the VM are the additions that matter most: somewhere off the node for backups, and something off the node that notices the node is gone.</figcaption></figure>
+<h3>Each piece: what it does, why it's needed, when to add it</h3>
+<div class="tw"><table><tr><th>Component</th><th>What it does</th><th>Why for Faultline</th><th>When</th></tr>
+<tr><td>Terraform + remote state</td><td>Creates network, firewall, VM reproducibly</td><td>Rebuild the node in minutes after loss</td><td><span class="tag on">EXISTS</span></td></tr>
+<tr><td>k3s + Argo CD + SOPS</td><td>Runs workloads, syncs from Git, decrypts secrets in-cluster</td><td>No hand-applied state; full rebuild from Git</td><td><span class="tag on">EXISTS</span></td></tr>
+<tr><td>Resource limits + quotas</td><td>Caps memory/CPU per pod and namespace</td><td>Chaos faults (memory_leak, CPU stress) run on the <b>same node</b> as Faultline — without limits, breaking the shop can break the observer. This directly undermines ADR 0002's isolation goal.</td><td><span class="st must">MUST</span> before cloud</td></tr>
+<tr><td>Pod priority classes</td><td>Decides what the kernel/kubelet evicts first under pressure</td><td>Faultline DB and API should outrank target and chaos pods</td><td><span class="st should">SHOULD</span></td></tr>
+<tr><td>DB dump → object storage</td><td>Off-node copy of data</td><td>Section 05 #7b</td><td><span class="st must">MUST</span></td></tr>
+<tr><td>Faultline metrics + alerts + heartbeat</td><td>Detect Faultline failures</td><td>Section 07</td><td><span class="st must">MUST</span></td></tr>
+<tr><td>Staging environment</td><td>A second copy to test deploys</td><td>k3d in CI already proves charts; a second node isn't free. A <b>namespace-level</b> staging on the same node is possible but competes for RAM.</td><td><span class="st wait">CAN WAIT</span></td></tr>
+<tr><td>NetworkPolicies</td><td>Which pods may talk to which</td><td>Stop target-system pods reaching Faultline's DB; keep chaos endpoints internal. k3s supports them by default.</td><td><span class="st should">SHOULD</span></td></tr>
+<tr><td>Multi-node / HA</td><td>Survive a node loss without downtime</td><td>Costs money or exceeds free tier; a demo can tolerate downtime</td><td><span class="st wait">CAN WAIT</span></td></tr>
+<tr><td>CDN / WAF</td><td>Edge caching and filtering</td><td>Traffic is tiny; Traefik limits suffice</td><td><span class="st wait">CAN WAIT</span></td></tr></table></div>
+<div class="prod"><div class="lbl">The most important infrastructure insight in this review</div><p>ADR 0002 carefully isolates Faultline from the target system's <i>software</i> (no shared RabbitMQ/Redis). But in the cloud plan they share <b>one machine</b>: same RAM, same CPU, same disk. The Chaos Lab's <code>memory_leak</code> and Chaos Mesh's CPU/memory stress are designed to exhaust resources. On one node, resource limits, quotas and priority classes are what restore the isolation the ADR promises. Think of failure domains at every layer: process, service, node, disk, zone.</p></div>
+</section>
+
+<!-- r14 -->
+<section id="r14">
+<div class="num">14 · Deploy, rollback, backups</div>
+<h2>Shipping safely and getting back when it goes wrong</h2>
+<figure><svg viewBox="0 0 960 220" role="img" aria-label="Deploy pipeline with gates">
+<rect class="bx" x="10" y="60" width="120" height="60" rx="8"/><text class="c" x="70" y="86">PR</text><text class="c s" x="70" y="104">ci-ok gate</text>
+<rect class="bx" x="160" y="60" width="140" height="60" rx="8"/><text class="c" x="230" y="86">merge to main</text><text class="c s" x="230" y="104">images: SHA tag</text>
+<rect class="bx" x="330" y="60" width="150" height="60" rx="8"/><text class="c" x="405" y="86">deploy branch</text><text class="c s" x="405" y="104">tag bump commit</text>
+<rect class="bx fl" x="510" y="60" width="140" height="60" rx="8"/><text class="c" x="580" y="86">Argo CD sync</text><text class="c s" x="580" y="104">migrate Job first</text>
+<rect class="bx fl" x="680" y="60" width="130" height="60" rx="8"/><text class="c" x="745" y="86">pods ready?</text><text class="c s" x="745" y="104">readiness /readyz</text>
+<rect class="bx good" x="840" y="60" width="110" height="60" rx="8"/><text class="c" x="895" y="86">smoke</text><text class="c s" x="895" y="104">post-sync check</text>
+<path class="ln" d="M130 90h28M300 90h28M480 90h28M650 90h28M810 90h28" marker-end="url(#m)"/>
+<path class="ln bad" d="M745 120v50H405v-48" marker-end="url(#r)"/><text class="s" x="440" y="190">rollback = git revert the tag commit (code); DB stays (expand/contract makes old code compatible)</text>
+</svg></figure>
+<div class="cards">
+<div><b>Deploy strategy for Faultline itself</b><p>Rolling update is enough: API is stateless. Canary (Argo Rollouts) is for the target system, where you <i>want</i> bad deploys to happen. Add a post-sync smoke (an Argo CD hook Job hitting <code>/readyz</code> and listing incidents).</p></div>
+<div><b>Worker shutdown</b><p>Set <code>terminationGracePeriodSeconds</code> (e.g. 300 s) so Procrastinate finishes running jobs on SIGTERM, and make the reaper (ADR 0015) clean up the rest.</p></div>
+<div><b>Migrations</b><p>Run once, before pods; backward-compatible only. Never rely on <code>alembic downgrade</code> during an incident — roll forward with a fix.</p></div>
+<div><b>Backups</b><p>RPO (how much data you can lose) = 24 h with nightly dumps; RTO (how long to restore) ≈ 30–60 min: Terraform node → Argo sync → restore dump. Write these numbers in the runbook; they're the first thing a mentor will ask.</p></div>
+<div><b>Secrets</b><p>SOPS + age is good. Add: a rotation procedure for each secret (webhook token: update Secret + Alertmanager file together) and where the age key is backed up (if lost, every encrypted secret is unreadable).</p></div>
+<div><b>Environments</b><p><code>development</code> (compose), CI (k3d), <code>production</code> (OCI). That's enough. The <code>app_env</code> setting must drive the safety checks in section 06.</p></div>
+</div>
+<pre># Restore drill (write into docs/runbooks/deploy-oci.md)
+oci os object get --bucket faultline-backups --name faultline-YYYYMMDD.dump --file /tmp/f.dump
+kubectl -n faultline exec -i faultline-db-0 -- pg_restore -U faultline -d faultline_restore --clean &lt; /tmp/f.dump
+kubectl -n faultline exec faultline-db-0 -- psql -U faultline -d faultline_restore -c "select count(*) from incidents"</pre>
+</section>
+
+<!-- r15 -->
+<section id="r15">
+<div class="num">15 · Capacity &amp; cost</div>
+<h2>Will it fit in 24 GB? Plan it before you find out</h2>
+<figure><svg viewBox="0 0 900 200" role="img" aria-label="Memory budget">
+<text class="h" x="10" y="20">ROUGH MEMORY BUDGET ON THE A1 NODE (measure on k3d, then fill in real numbers)</text>
+<rect x="10" y="40" width="880" height="44" rx="6" fill="var(--soft)"/>
+<rect x="10" y="40" width="150" height="44" fill="color-mix(in srgb,var(--muted) 40%,transparent)"/><text class="c s" x="85" y="66">OS + k3s ~2 GB</text>
+<rect x="160" y="40" width="300" height="44" fill="color-mix(in srgb,var(--accent) 35%,transparent)"/><text class="c s" x="310" y="66">observability ~6–8 GB</text>
+<rect x="460" y="40" width="190" height="44" fill="color-mix(in srgb,var(--bad) 25%,transparent)"/><text class="c s" x="555" y="66">target + chaos ~4–5 GB</text>
+<rect x="650" y="40" width="110" height="44" fill="color-mix(in srgb,var(--fl) 35%,transparent)"/><text class="c s" x="705" y="66">Faultline ~2 GB</text>
+<rect x="760" y="40" width="130" height="44" fill="color-mix(in srgb,var(--good) 25%,transparent)"/><text class="c s" x="825" y="66">headroom ≥ 15%</text>
+<text class="s" x="10" y="115">Prometheus memory grows with active series; Loki/Tempo with ingest rate and retention (7d / 48h today). The memory_leak fault deliberately consumes RAM.</text>
+<text class="s" x="10" y="135">Rule: sum of memory LIMITS ≤ node RAM − OS. If limits overcommit, the kernel OOM-killer decides what dies — make sure it picks the shop, not Faultline.</text>
+<text class="s" x="10" y="155">Disk: Prometheus + Loki + Tempo + 3 Postgres share the boot volume (free tier: 200 GB total block storage).</text>
+</svg></figure>
+<table><tr><th>Cost driver</th><th>Today</th><th>Limit to watch</th></tr>
+<tr><td>Compute</td><td>₹0 (A1 Always Free)</td><td>Oracle can reclaim idle Always Free instances; keep it busy (k6 already does) and keep Terraform ready</td></tr>
+<tr><td>LLM tokens</td><td>₹0, 500k tokens/day budget</td><td>Per-provider RPM/RPD; per-incident cap (section 05 #4)</td></tr>
+<tr><td>GitHub Actions</td><td>₹0 (public repo)</td><td>6 h job limit for nightly captures; arm64 builds under QEMU are slow</td></tr>
+<tr><td>Object storage</td><td>₹0 up to 20 GB</td><td>dump retention</td></tr>
+<tr><td>Egress</td><td>10 TB/month free</td><td>not a concern</td></tr></table>
+<p><b>How engineers do capacity planning:</b> measure one unit (memory per pod at steady load on k3d), multiply, add headroom, then <b>set limits from measurements</b> — never guess limits first. <code>load/capacity.js</code> already exists for throughput; add a memory snapshot (<code>kubectl top pods</code>) to the same run.</p>
+</section>
+
+<!-- r16 -->
+<section id="r16">
+<div class="num">16 · Engineering with AI</div>
+<h2>How the SDLC changes when an agent writes most of the code</h2>
+<figure><svg viewBox="0 0 960 280" role="img" aria-label="AI-era SDLC">
+<text class="h" x="10" y="20">WHERE THE ENGINEER'S TIME MOVES</text>
+<text class="s" x="10" y="48">Before</text>
+<rect x="80" y="34" width="120" height="24" fill="color-mix(in srgb,var(--fl) 30%,transparent)"/><text class="c s" x="140" y="51">design</text>
+<rect x="200" y="34" width="500" height="24" fill="color-mix(in srgb,var(--accent) 35%,transparent)"/><text class="c s" x="450" y="51">writing code</text>
+<rect x="700" y="34" width="160" height="24" fill="color-mix(in srgb,var(--good) 30%,transparent)"/><text class="c s" x="780" y="51">review + test</text>
+<text class="s" x="10" y="88">With AI</text>
+<rect x="80" y="74" width="300" height="24" fill="color-mix(in srgb,var(--fl) 30%,transparent)"/><text class="c s" x="230" y="91">specify: design, constraints, ADRs, acceptance tests</text>
+<rect x="380" y="74" width="120" height="24" fill="color-mix(in srgb,var(--accent) 35%,transparent)"/><text class="c s" x="440" y="91">agent codes</text>
+<rect x="500" y="74" width="360" height="24" fill="color-mix(in srgb,var(--good) 30%,transparent)"/><text class="c s" x="680" y="91">verify: review, tests, run it, break it</text>
+<rect class="bx am" x="20" y="130" width="140" height="56" rx="8"/><text class="c" x="90" y="155">1 Frame</text><text class="c s" x="90" y="173">problem, constraints</text>
+<rect class="bx fl" x="180" y="130" width="140" height="56" rx="8"/><text class="c" x="250" y="155">2 Decide</text><text class="c s" x="250" y="173">ADR, interfaces</text>
+<rect class="bx fl" x="340" y="130" width="140" height="56" rx="8"/><text class="c" x="410" y="155">3 Slice</text><text class="c s" x="410" y="173">issue = 1 PR</text>
+<rect class="bx" x="500" y="130" width="140" height="56" rx="8"/><text class="c" x="570" y="155">4 Agent builds</text><text class="c s" x="570" y="173">with context file</text>
+<rect class="bx good" x="660" y="130" width="140" height="56" rx="8"/><text class="c" x="730" y="155">5 Verify</text><text class="c s" x="730" y="173">CI, run, review</text>
+<rect class="bx good" x="820" y="130" width="130" height="56" rx="8"/><text class="c" x="885" y="155">6 Record</text><text class="c s" x="885" y="173">docs, ADR status</text>
+<path class="ln" d="M160 158h18M320 158h18M480 158h18M640 158h18M800 158h18" marker-end="url(#m)"/>
+<path class="ln bad" d="M730 186v40H570v-38" marker-end="url(#r)"/><text class="s" x="580" y="244">reject → refine the spec, not just the code</text>
+</svg><figcaption>Code becomes cheap; <b>judgement, specification and verification</b> become the job. This repo already does several of these well: CLAUDE.md with locked decisions, ADRs, issue-per-PR, a required CI gate.</figcaption></figure>
+<h3>Practical checklist</h3>
+<div class="why"><div class="w"><h4>Before the agent writes code</h4><ul>
+<li>Write the problem and constraints yourself (₹0, read-only, isolation). The agent optimizes for what you state.</li>
+<li>Decide architecture and interfaces first; record one-way doors as ADRs.</li>
+<li>Slice work so one PR = one reviewable idea (&lt; ~400 lines of real logic).</li>
+<li>Give context: <code>CLAUDE.md</code> (locked decisions, conventions), the relevant ADRs, file paths, and "done means…" acceptance criteria.</li>
+<li>Ask for a plan and alternatives <i>before</i> code; reject plans that add components without a stated problem.</li></ul></div>
+<div class="w"><h4>After the agent writes code</h4><ul>
+<li>Read the diff as if a stranger wrote it. Can you explain every line? If not, ask or delete.</li>
+<li>Check the failure paths, not the happy path: timeouts, retries, duplicates, crashes mid-way (this review's section 05 is the template).</li>
+<li>Run it. Break it. CI green ≠ works.</li>
+<li>Look for silent contract drift (API ↔ UI, docs ↔ code: ADR 0013 was exactly this).</li>
+<li>Insist on a test that fails without the change.</li>
+<li>Update the ADR/README in the same PR, or it will never happen.</li></ul></div></div>
+<h3>Safeguards that make AI-written code safe to merge</h3>
+<table><tr><th>Safeguard</th><th>Faultline today</th></tr>
+<tr><td>Required CI gate, strict types, linters</td><td><span class="tag on">EXISTS</span> ci-ok, mypy strict, TS strict, ruff</td></tr>
+<tr><td>Behavioural gate for AI output (evals)</td><td><span class="tag on">EXISTS</span> eval gate</td></tr>
+<tr><td>Contract checks across boundaries</td><td><span class="st gap">GAP</span> OpenAPI → TS</td></tr>
+<tr><td>Secret scanning</td><td><span class="tag on">EXISTS</span> gitleaks</td></tr>
+<tr><td>Architecture rules enforced by tooling (e.g. investigator must not import SQLAlchemy)</td><td><span class="st gap">GAP</span> add an import-linter contract — cheap and catches agents crossing boundaries</td></tr>
+<tr><td>Docs-code consistency</td><td>partial: ADR README with revisit triggers now</td></tr>
+<tr><td>Human-owned design decisions</td><td><span class="tag on">EXISTS</span> CLAUDE.md "locked decisions" + ADRs</td></tr></table>
+<div class="say">I use agents as fast implementers inside boundaries I define: the architecture, constraints and acceptance tests are mine; CI, evals and contract checks make sure the code honours them; and every one-way decision is written down so neither I nor the agent has to rely on chat history.</div>
+</section>
+
+<!-- r17 -->
+<section id="r17">
+<div class="num">17 · Senior thought process</div>
+<h2>How experienced engineers actually approach a system like this</h2>
+<div class="cards am">
+<div><b>1 · Question the requirement</b><p>"Group alerts" → <em>what does a wrong grouping cost?</em> Merging two outages misleads; splitting one costs a few clicks. So prefer splitting when unsure. Requirements hide priorities.</p></div>
+<div><b>2 · Find the critical path</b><p>For Faultline: alert in → incident visible. Everything else (AI, demo, costs page) must never be able to break that path. SSE holding DB connections violates this; that's why it's a MUST.</p></div>
+<div><b>3 · List assumptions, then attack them</b><p>"The worker always finishes" (it doesn't: scenario 2). "Faultline and the shop are isolated" (not on one node: section 13). "Backups exist" (they don't).</p></div>
+<div><b>4 · Think in failure domains</b><p>What fails together? Process, pod, node, disk, provider, region. Each shared one is a place where one failure becomes many.</p></div>
+<div><b>5 · Prefer boring, then measure</b><p>Postgres for queue + pub/sub + vectors is the textbook "boring" choice. Add tech only when a metric says the boring one hit its limit.</p></div>
+<div><b>6 · Make state machines total</b><p>Every non-terminal status (<code>queued</code>, <code>running</code>, <code>open</code>, demo active) needs a guaranteed way out that doesn't rely on the happy path. Faultline has this for demo and incidents, not for investigations.</p></div>
+<div><b>7 · Review the seams</b><p>Bugs live between components: API↔UI types, worker↔DB connection counts, docs↔code. Review boundaries harder than internals.</p></div>
+<div><b>8 · Prioritize by blast radius × likelihood ÷ effort</b><p>Not by how interesting it is. Backups are dull and top of the list.</p></div>
+</div>
+<figure><svg viewBox="0 0 900 300" role="img" aria-label="Risk matrix">
+<path class="ln" d="M80 260h780M80 260V20"/><text class="s" x="470" y="290" text-anchor="middle">likelihood →</text><text class="s" x="40" y="140" transform="rotate(-90 40 140)">impact →</text>
+<rect x="470" y="20" width="390" height="120" fill="color-mix(in srgb,var(--bad) 10%,transparent)"/><text class="h" x="480" y="40">FIX FIRST</text>
+<g class="s">
+<circle cx="720" cy="70" r="6" fill="var(--bad)"/><text x="600" y="90">stuck investigation runs</text>
+<circle cx="560" cy="55" r="6" fill="var(--bad)"/><text x="500" y="75">no backups</text>
+<circle cx="800" cy="110" r="6" fill="var(--bad)"/><text x="700" y="130">no self-monitoring</text>
+<circle cx="620" cy="120" r="6" fill="var(--bad)"/><text x="520" y="135">SSE conn exhaustion</text>
+<circle cx="400" cy="60" r="6" fill="var(--accent)"/><text x="250" y="55">chaos OOMs Faultline</text>
+<circle cx="350" cy="110" r="6" fill="var(--accent)"/><text x="200" y="128">default webhook token</text>
+<circle cx="520" cy="190" r="6" fill="var(--accent)"/><text x="530" y="195">XFF spoof (demo grief)</text>
+<circle cx="760" cy="200" r="6" fill="var(--good)"/><text x="660" y="220">UI/API type drift</text>
+<circle cx="250" cy="220" r="6" fill="var(--good)"/><text x="120" y="240">provider circuit breaker</text>
+<circle cx="180" cy="180" r="6" fill="var(--good)"/><text x="100" y="170">API versioning</text>
+</g></svg><figcaption>Positions are judgement, which is the point: write down your judgement so it can be argued with.</figcaption></figure>
+<h3>What to build first, what can wait</h3>
+<p>The rule I'd use for Faultline: <b>protect the critical path, make failures visible, make data recoverable — then improve</b>. Features (new faults, better grouping, agent loops) come after, and each should be justified by a benchmark number, not by interest.</p>
+</section>
+
+<!-- r18 -->
+<section id="r18">
+<div class="num">18 · Prioritized checklist</div>
+<h2>Before calling v1 solid</h2>
+<h3><span class="st must">MUST</span> fix before real users / public demo</h3>
+<ul class="check">
+<li><b>Reap stale investigations + handle cancellation</b> (ADR 0015) — <code>jobs.py</code>, <code>investigation.py</code>.<small>Verify: test with a run stuck "running" for 11 min → failed; Re-run works afterwards. <code>docker kill</code> worker mid-run → incident recovers within ~1 min.</small></li>
+<li><b>Nightly DB backup off-node + restore drill</b> (ADR 0017) — new CronJob in <code>infra/helm/faultline</code>, runbook.<small>Verify: restore into a scratch DB and count incidents; do it once before launch, then monthly.</small></li>
+<li><b>Data retention job</b> — Procrastinate <code>remove_old_jobs</code>, LLM cache, old evidence payloads.<small>Verify: DB size flat after a week of nightly captures.</small></li>
+<li><b>Faultline self-monitoring</b> (ADR 0016) — queue age, worker up, webhook errors, DB disk, budget, Alertmanager webhook failures, external heartbeat; separate receiver.<small>Verify: kill the worker → you get a notification in ≤ 3 min.</small></li>
+<li><b>Refuse default/empty secrets in production</b> — <code>main.py</code>/<code>settings.py</code>: webhook token, IP salt (when demo on), automation token length.<small>Verify: unit test in <code>test_settings.py</code>.</small></li>
+<li><b>Fix client IP extraction</b> — <code>routes/demo.py</code> <code>client_ip()</code>: use the proxy-appended entry or trusted-proxy config.<small>Verify: unit test with a spoofed first entry.</small></li>
+<li><b>SSE: one LISTEN connection per process + client cap</b> — <code>routes/events.py</code>.<small>Verify: k6 with 300 SSE clients; Postgres connection count flat; webhook p95 unchanged.</small></li>
+<li><b>Memory/CPU limits, quotas and priority for target + chaos namespaces</b> — <code>infra/helm/*/values.yaml</code>.<small>Verify: run <code>memory_leak</code> at max on k3d; Faultline pods never restart.</small></li>
+</ul>
+<h3><span class="st should">SHOULD</span> improve for a maintainable v1</h3>
+<ul class="check">
+<li><b><code>/readyz</code> with DB check</b>; readiness → <code>/readyz</code>, liveness stays <code>/healthz</code>; worker liveness (heartbeat file or queue-age check).<small>Verify: DB scaled to 0 → API NotReady, not restarting.</small></li>
+<li><b>Refetch on SSE reconnect</b> — <code>apps/web/src/hooks/useLiveEvents.ts</code>.</li>
+<li><b>Generated TS types from OpenAPI</b> + CI staleness check.</li>
+<li><b>Import-linter contract:</b> <code>faultline_investigator</code> may not import <code>sqlalchemy</code>, <code>fastapi</code>, <code>faultline_api</code>.</li>
+<li><b>Per-incident automatic investigation cap</b> to protect the daily LLM budget.</li>
+<li><b>Smarter evidence refresh</b> (active incidents only / back-off).</li>
+<li><b>Grafana Viewer service-account token</b> instead of admin credentials; scope the automation token.</li>
+<li><b>NetworkPolicies:</b> only <code>faultline</code> namespace may reach Faultline's DB; chaos endpoints internal.</li>
+<li><b>Structured JSON logs</b> with incident/investigation/trace ids; OTel SDK so LLM spans actually export.</li>
+<li><b>Worker graceful shutdown</b> (<code>terminationGracePeriodSeconds</code>) and pinned SHA image tags outside dev.</li>
+<li><b>Expand/contract migration rule</b> in <code>CONTRIBUTING.md</code> and a migration up/down/up test.</li>
+<li><b>Factor import-time globals</b> out of <code>jobs.py</code>; close shared HTTP clients.</li>
+<li><b>Surface "evidence incomplete"</b> (failed sources) in the UI.</li>
+<li><b>Runbooks:</b> restore, rotate secrets, roll back a deploy, age-key backup location; RPO/RTO numbers.</li>
+</ul>
+<h3><span class="st wait">CAN WAIT</span> until a measured need</h3>
+<ul class="check">
+<li>API versioning (<code>/v1</code>) — when an external client exists.</li>
+<li>LLM provider circuit breaker — when provider outages measurably slow runs.</li>
+<li>Multi-hop / learned grouping — when benchmark grouping accuracy &lt; ~90%.</li>
+<li>Agentic tool loop — when misses are traced to evidence not collected.</li>
+<li>CloudNativePG / PITR / managed DB — when someone would notice losing a day.</li>
+<li>Multi-node HA, staging cluster, CDN/WAF — when uptime or traffic requires it and budget allows.</li>
+<li>Rate limits on webhook/login — when logs show abuse.</li>
+<li>Splitting API/worker into separate services or repos — when they need independent scaling or ownership.</li>
+<li>Kafka, Redis, service mesh, a separate vector DB — no current problem they solve.</li>
+</ul>
+<div class="prod"><div class="lbl">Suggested order of work</div><p><b>Week 1:</b> stale-run reaper, secret checks, client IP fix (small, high value, all testable in CI). <b>Week 2:</b> self-monitoring + readiness + retention. <b>Week 3:</b> SSE fan-out + resource limits, measured on k3d. <b>Before launch:</b> backups with one real restore. Then pick from SHOULD by what your new metrics show.</p></div>
+<p style="margin-top:30px;color:var(--muted)">Reviewed against commit <code>2a6f486</code> on 12 Dec 2026. New ADRs: <code>docs/adr/0012</code>–<code>0017</code> and <code>docs/adr/README.md</code>.</p>
+</section>
+
+<!-- ===================== PART 2: AI context, technology justification ===================== -->
+<style>
+.v{display:inline-block;font:600 .68rem var(--mono);padding:2px 7px;border-radius:4px;white-space:nowrap}
+.v.ess{background:var(--fl);color:#fff}.v.use{background:color-mix(in srgb,var(--fl) 18%,transparent);color:var(--fl)}
+.v.q{background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--accent)}.v.rm{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.tcard{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:12px 0}
+.tcard h4{margin:0 0 6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tcard dl{display:grid;grid-template-columns:130px 1fr;gap:4px 12px;margin:0;font-size:.93rem}.tcard dt{font:600 .75rem var(--mono);color:var(--muted);text-transform:uppercase;padding-top:2px}.tcard dd{margin:0}
+</style>
+
+<!-- r19 -->
+<section id="r19">
+<div class="num">19 · Part 2 starts here · AI context</div>
+<h2>What an AI agent needs to know to work on Faultline</h2>
+<p>Parts 00–18 reviewed the system. This part reviews the <b>information around the system</b>: what Claude Code (or any agent) reads before it changes code, which of it is missing, which is stale, and which should not exist at all.</p>
+<div class="analogy"><span class="ic">🧑‍💻</span><p>Think of an agent as a strong engineer on their <b>first day, every day</b>. They can read any file quickly, but they don't remember yesterday and they don't know which decisions were deliberate. Good context gives them the things the code <i>can't</i> tell them — why, what's forbidden, how to check their work — and nothing else. Extra context isn't free: it costs attention, and stale context is worse than none because the agent will trust it.</p></div>
+
+<h3>What already exists (inventory, verified)</h3>
+<div class="tw"><table><tr><th>File / mechanism</th><th>What it gives an agent</th><th>State</th></tr>
+<tr><td><code>CLAUDE.md</code> (34 lines)</td><td>Loaded into every Claude Code session automatically. Purpose, build order, locked decisions, conventions.</td><td><span class="st ex">GOOD</span> concise and opinionated; <span class="st gap">STALE</span> in places (see below); no commands</td></tr>
+<tr><td><code>docs/adr/</code> 0001–0017 + <code>README.md</code> index</td><td>The "why" and the revisit triggers</td><td><span class="st ex">GOOD</span> (index added in Part 1)</td></tr>
+<tr><td><code>CONTRIBUTING.md</code></td><td>Branch names, commit format, definition of done</td><td><span class="st ex">GOOD</span>; one rule not followed (telemetry for new code paths)</td></tr>
+<tr><td><code>.github/PULL_REQUEST_TEMPLATE.md</code></td><td>What a PR must state: tests, evals, risk &amp; rollback</td><td><span class="st ex">GOOD</span></td></tr>
+<tr><td>Per-folder <code>README.md</code> (14 files, 3–70 lines)</td><td>Local how-to (observability, chaos-lab, helm…)</td><td>mostly good; <code>packages/README.md</code> is wrong</td></tr>
+<tr><td><code>Taskfile.yml</code></td><td>One command vocabulary (<code>task up</code>, <code>task py:check</code>)</td><td><span class="st ex">GOOD</span>, but CLAUDE.md doesn't point to it</td></tr>
+<tr><td>CI (<code>ci-ok</code>), lefthook, mypy strict, ruff, TS strict, eval gate, gitleaks</td><td>Rules that are <i>enforced</i>, not just written</td><td><span class="st ex">STRONG</span> — this is the real guardrail layer</td></tr>
+<tr><td><code>.claude/</code> (settings, hooks, skills, sub-agent configs)</td><td>—</td><td>absent</td></tr>
+<tr><td>AGENTS.md, .cursorrules, per-folder CLAUDE.md</td><td>—</td><td>absent (correctly — see below)</td></tr></table></div>
+
+<h3>Four layers of context, and what belongs in each</h3>
+<figure><svg viewBox="0 0 960 330" role="img" aria-label="Context layers">
+<rect class="bx am" x="20" y="20" width="440" height="66" rx="8"/><text class="b" x="36" y="44">1 · CLAUDE.md — always loaded, ~1 screen</text><text class="s" x="36" y="64">invariants, locked decisions, commands, "where to look", how to verify</text><text class="s" x="36" y="78">→ things an agent would get WRONG without being told</text>
+<rect class="bx fl" x="20" y="96" width="440" height="66" rx="8"/><text class="b" x="36" y="120">2 · ADRs + docs — read on demand</text><text class="s" x="36" y="140">why, trade-offs, revisit triggers, runbooks, eval method</text><text class="s" x="36" y="154">→ CLAUDE.md links to them; never copies them</text>
+<rect class="bx" x="20" y="172" width="440" height="66" rx="8"/><text class="b" x="36" y="196">3 · Code, tests, configs — discovered</text><text class="s" x="36" y="216">module layout, function names, schemas, env vars, dependencies</text><text class="s" x="36" y="230">→ never duplicate in prose; it will drift</text>
+<rect class="bx good" x="20" y="248" width="440" height="66" rx="8"/><text class="b" x="36" y="272">4 · Enforcement — CI, types, linters, tests, evals</text><text class="s" x="36" y="292">the only layer that holds when someone (or an agent) ignores 1–3</text><text class="s" x="36" y="306">→ prefer turning important rules into checks</text>
+<rect class="bx soft" x="500" y="20" width="440" height="294" rx="10"/><text class="h" x="516" y="44">EXAMPLE: "the investigator must not touch the DB"</text>
+<text x="516" y="76">Layer 1: one line in CLAUDE.md (✓ today, via ADR 0008)</text>
+<text x="516" y="102">Layer 2: ADR 0008 explains why (✓)</text>
+<text x="516" y="128">Layer 3: apps/investigator has no DB imports (✓ today)</text>
+<text x="516" y="154">Layer 4: nothing stops a future change ✗</text>
+<text class="s" x="516" y="186">An agent fixing a bug "quickly" adds</text>
+<text class="s" x="516" y="202"><tspan font-family="var(--mono)">from sqlalchemy import …</tspan> to verify.py.</text>
+<text class="s" x="516" y="218">Tests pass. Review misses it. Boundary gone.</text>
+<text class="b" x="516" y="252" fill="var(--fl)" style="fill:var(--fl)">Add layer 4: an import-linter contract</text>
+<text class="s" x="516" y="272">(a few lines in pyproject.toml, runs in CI).</text>
+<text class="s" x="516" y="290">Now the rule holds even if nobody reads anything.</text>
+</svg><figcaption>Rule of thumb: the more important a rule is, the further down this stack it should live. Prose is for explaining; checks are for enforcing.</figcaption></figure>
+
+<h3>Where does a piece of information go? A decision tree</h3>
+<figure><svg viewBox="0 0 960 300" role="img" aria-label="Where to put information">
+<polygon points="140,20 270,60 140,100 10,60" class="bx fl"/><text class="c" x="140" y="56">Can it be read</text><text class="c" x="140" y="72">from the code?</text>
+<rect class="bx" x="10" y="130" width="260" height="44" rx="6"/><text class="c" x="140" y="150">Yes → don't write it down</text><text class="c s" x="140" y="166">(file lists, function names, env vars)</text>
+<path class="ln" d="M140 100v28" marker-end="url(#m)"/>
+<polygon points="450,20 600,60 450,100 300,60" class="bx fl"/><text class="c" x="450" y="56">Could it be a</text><text class="c" x="450" y="72">check (CI, type, test)?</text>
+<path class="ln" d="M270 60h28" marker-end="url(#m)"/><text class="s" x="276" y="52">no</text>
+<rect class="bx good" x="320" y="130" width="260" height="44" rx="6"/><text class="c" x="450" y="150">Yes → make it a check</text><text class="c s" x="450" y="166">+ one line saying why, if non-obvious</text>
+<path class="ln" d="M450 100v28" marker-end="url(#m)"/>
+<polygon points="790,20 950,60 790,100 630,60" class="bx fl"/><text class="c" x="790" y="56">Would an agent get it</text><text class="c" x="790" y="72">wrong in most tasks?</text>
+<path class="ln" d="M600 60h28" marker-end="url(#m)"/><text class="s" x="606" y="52">no</text>
+<rect class="bx am" x="640" y="130" width="300" height="44" rx="6"/><text class="c" x="790" y="150">Yes → CLAUDE.md (one line + link)</text><text class="c s" x="790" y="166">e.g. "never put telemetry in instructions"</text>
+<path class="ln" d="M790 100v28" marker-end="url(#m)"/>
+<rect class="bx" x="320" y="220" width="300" height="60" rx="6"/><text class="c" x="470" y="242">No → ADR / docs / folder README</text><text class="c s" x="470" y="260">read when working in that area;</text><text class="c s" x="470" y="274">CLAUDE.md links to the folder</text>
+<path class="ln" d="M950 60C960 260 700 250 622 250" marker-end="url(#m)"/><text class="s" x="900" y="210">no</text>
+</svg><figcaption>Arrows to the right mean "no". Most information falls out at the first two questions, which is why CLAUDE.md can stay short.</figcaption></figure>
+
+<h3>Drift found: places where the written context is wrong today</h3>
+<p>These matter more than anything missing, because an agent will believe them.</p>
+<div class="tw"><table><tr><th>Where</th><th>Says</th><th>Reality</th><th>Fix</th></tr>
+<tr><td><code>ROADMAP.md</code> M1</td><td>order and payment in <b>Go</b></td><td>NestJS (ADR 0006 amended)</td><td>Edit roadmap line</td></tr>
+<tr><td><code>lefthook.yml</code>, <code>.github/workflows/ci.yml</code> (go job)</td><td>gofmt hook, Go vet/test job</td><td>No <code>.go</code> files in the repo</td><td>Delete both: dead config invites agents to "add Go support"</td></tr>
+<tr><td><code>packages/README.md</code></td><td>"Shared contracts (JSON Schema / OpenAPI)"</td><td>Only <code>service-kit</code> (a NestJS library)</td><td>Rewrite to describe service-kit</td></tr>
+<tr><td>ADR 0002 / 0007</td><td>alert + job in one transaction</td><td>after-commit + sweep</td><td>Done: ADR 0013 (add a "see 0013" note to both)</td></tr>
+<tr><td><code>CONTRIBUTING.md</code> definition of done</td><td>"Telemetry added for new code paths"</td><td>Faultline emits almost no telemetry (section 07)</td><td>Keep the rule, but make it true with ADR 0016 — otherwise agents learn rules here are optional</td></tr>
+<tr><td><code>CLAUDE.md</code> "Build order (do not skip ahead)"</td><td>work through M0–M6 in order</td><td>M0–M6 are built; phase now is hardening</td><td>Replace with current phase + link to this report's checklist</td></tr>
+<tr><td><code>README.md</code> layout</td><td><code>packages/ Shared schemas and contracts</code></td><td>same as above</td><td>Fix with packages README</td></tr>
+<tr><td>Repo root</td><td>4 untracked study HTML files</td><td>Personal guides, not project docs</td><td>Move to <code>docs/guides/</code> if you want them versioned, or keep them out of git. Don't let them become a second, unmaintained architecture doc.</td></tr></table></div>
+</section>
+
+<!-- r20 -->
+<section id="r20">
+<div class="num">20 · Minimum set of AI-context mechanisms</div>
+<h2>What to add, what to change, what to skip</h2>
+<p>Judged one by one against the question: <b>what problem does it solve here, and does that problem exist in Faultline?</b></p>
+<div class="tw"><table><tr><th>Mechanism</th><th>Problem it solves</th><th>Exists in Faultline?</th><th>Verdict</th></tr>
+<tr><td><b>Tighten <code>CLAUDE.md</code></b></td><td>Agent re-discovers commands each session; follows stale build order; misses the failure-path rules from this review</td><td>Yes</td><td><span class="v ess">DO</span> edit, keep ≤ ~60 lines</td></tr>
+<tr><td><b>Import-boundary check</b> (<code>import-linter</code>)</td><td>Agents cross package boundaries when it's the shortest path</td><td>Yes (investigator ↔ DB; api ↔ chaos-lab)</td><td><span class="v ess">DO</span></td></tr>
+<tr><td><b>OpenAPI → TS types check</b></td><td>Agent edits one side of a contract</td><td>Yes (section 04)</td><td><span class="v ess">DO</span></td></tr>
+<tr><td><b><code>.claude/settings.json</code></b> (shared permissions)</td><td>Repeated permission prompts for safe commands; agent reading <code>.env</code> with real keys</td><td>Partly: <code>.env</code> exists locally with secrets</td><td><span class="v use">DO, small</span>: allow <code>task *</code>, <code>uv run *</code>, <code>pnpm *</code>; deny reading <code>.env</code> and <code>infra/secrets</code></td></tr>
+<tr><td>Fix drifted docs (section 19 table)</td><td>Agent trusts wrong facts</td><td>Yes</td><td><span class="v ess">DO</span></td></tr>
+<tr><td>Claude Code <b>hooks</b> (e.g. run ruff after each edit)</td><td>Formatting/lint drift during a session</td><td>No: lefthook + CI already enforce at commit and PR</td><td><span class="v rm">SKIP</span> — would duplicate lefthook</td></tr>
+<tr><td><b>Per-folder CLAUDE.md</b> files</td><td>Area-specific rules that don't fit the root file</td><td>Not yet: the one area-specific rule (ground-truth isolation in <code>target-system/</code>) is already in root</td><td><span class="v q">LATER</span>, only if root grows past ~1 screen</td></tr>
+<tr><td><b>AGENTS.md</b> / <code>.cursorrules</code></td><td>Context for other agent tools</td><td>Only Claude Code is used</td><td><span class="v rm">SKIP</span>; if you add another tool, make AGENTS.md a one-line pointer to CLAUDE.md, never a copy</td></tr>
+<tr><td><b>Custom skills / slash commands</b></td><td>A multi-step workflow repeated often with the same steps</td><td>One candidate: "add a new fault type" (touches catalog, service-kit, alert rule, golden, docs). Done rarely so far.</td><td><span class="v q">LATER</span>: write it the second time you do it, not before</td></tr>
+<tr><td><b>Sub-agent definitions</b> (reviewer, tester personas)</td><td>Parallel specialised work</td><td>Not a bottleneck; one engineer, sequential PRs</td><td><span class="v rm">SKIP</span></td></tr>
+<tr><td>"AI coding guidelines" doc</td><td>Generic advice ("write clean code")</td><td>Generic advice changes nothing</td><td><span class="v rm">SKIP</span>; put the few concrete rules in CLAUDE.md</td></tr>
+<tr><td>Memory / session notes in the repo</td><td>Cross-session continuity</td><td>Covered: issues hold task state, ADRs hold decisions, git holds history</td><td><span class="v rm">SKIP</span></td></tr></table></div>
+
+<h3>Proposed <code>CLAUDE.md</code> (what changes, and why)</h3>
+<p>Keep everything that is there; change only what is stale and add what an agent repeatedly needs. Shown as a draft — you should edit it yourself, because writing it is the act of owning the rules.</p>
+<pre>## Current phase                                  ← replaces "Build order (do not skip ahead)"
+Hardening, not features. Work from the MUST list in
+"Faultline production review.html" §18. Confirm with the owner before adding a component.
+
+## Commands                                       ← new: stops re-discovery every session
+task up / task all:up / task down        local stack
+task py:check                            ruff + mypy strict + pytest (= CI)
+pnpm -r typecheck lint test              TS side
+uv run faultline-eval run --mode replay  eval gate, offline
+
+## Where things are                               ← new: 6 lines, links not copies
+ingest/grouping/jobs: apps/api/src/faultline_api/{ingest,grouping,incidents,jobs}.py
+AI: apps/investigator (no DB/HTTP-framework imports, enforced by import-linter)
+Decisions: docs/adr/README.md (index + revisit triggers)
+
+## Rules for every change                         ← new: from the failure review
+- Every job must be safe to run twice; every non-terminal status needs a timeout path.
+- Migrations are backward-compatible (expand → migrate → contract). No renames in one step.
+- Changing an API schema? Regenerate web types in the same PR.
+- New dependency or component? Say which problem it solves; hard-to-reverse → ADR.
+- Done = test that fails without the change + task py:check green + docs/ADR updated.
+
+## Locked decisions / Conventions                 ← keep as is (already good)</pre>
+<p><b>What deliberately stays OUT of CLAUDE.md:</b> the tech stack list beyond the locked decisions (readable from <code>pyproject.toml</code>/<code>package.json</code>), file trees (readable with one command), ADR contents (linked), how each component works (code + folder READMEs).</p>
+<div class="prod"><div class="lbl">How to tell if CLAUDE.md is working</div><p>Watch for repeated corrections. If you tell an agent the same thing twice across sessions ("use <code>task py:check</code>", "don't rename columns"), that sentence belongs in CLAUDE.md. If a line in CLAUDE.md hasn't influenced any session in months, delete it. Treat it like code: small, reviewed, pruned.</p></div>
+</section>
+<!-- r21 -->
+<section id="r21">
+<div class="num">21 · Technology justification</div>
+<h2>Every component: what it is, why it's there, and what happens without it</h2>
+<p>Verdicts: <span class="v ess">ESSENTIAL</span> Faultline doesn't work or isn't credible without it · <span class="v use">USEFUL</span> clear benefit, could be replaced · <span class="v q">QUESTIONABLE</span> benefit small relative to cost, or half-used · <span class="v rm">REMOVE</span> no current purpose.</p>
+<figure><svg viewBox="0 0 960 250" role="img" aria-label="Components by layer">
+<text class="h" x="10" y="20">ALL COMPONENTS, BY LAYER (colour = verdict)</text>
+<g font-size="12">
+<text class="h" x="10" y="50">PRODUCT</text>
+<rect x="110" y="36" width="70" height="22" rx="4" fill="var(--fl)"/><text x="145" y="51" class="c" style="fill:#fff">FastAPI</text>
+<rect x="185" y="36" width="80" height="22" rx="4" fill="var(--fl)"/><text x="225" y="51" class="c" style="fill:#fff">Postgres</text>
+<rect x="270" y="36" width="95" height="22" rx="4" fill="var(--fl)"/><text x="317" y="51" class="c" style="fill:#fff">Procrastinate</text>
+<rect x="370" y="36" width="80" height="22" rx="4" fill="color-mix(in srgb,var(--fl) 30%,transparent)"/><text x="410" y="51" class="c">pgvector</text>
+<rect x="455" y="36" width="95" height="22" rx="4" fill="color-mix(in srgb,var(--accent) 30%,transparent)"/><text x="502" y="51" class="c">LangGraph</text>
+<rect x="555" y="36" width="90" height="22" rx="4" fill="color-mix(in srgb,var(--fl) 30%,transparent)"/><text x="600" y="51" class="c">SQLAlchemy</text>
+<rect x="650" y="36" width="70" height="22" rx="4" fill="var(--fl)"/><text x="685" y="51" class="c" style="fill:#fff">Alembic</text>
+<rect x="725" y="36" width="70" height="22" rx="4" fill="color-mix(in srgb,var(--fl) 30%,transparent)"/><text x="760" y="51" class="c">React</text>
+<rect x="800" y="36" width="80" height="22" rx="4" fill="var(--fl)"/><text x="840" y="51" class="c" style="fill:#fff">TanStack Q</text>
+<rect x="885" y="36" width="70" height="22" rx="4" fill="color-mix(in srgb,var(--accent) 30%,transparent)"/><text x="920" y="51" class="c">OTel API</text>
+<text class="h" x="10" y="90">OBSERVE</text>
+<rect x="110" y="76" width="110" height="22" rx="4" fill="var(--fl)"/><text x="165" y="91" class="c" style="fill:#fff">OTel Collector</text>
+<rect x="225" y="76" width="90" height="22" rx="4" fill="var(--fl)"/><text x="270" y="91" class="c" style="fill:#fff">Prometheus</text>
+<rect x="320" y="76" width="100" height="22" rx="4" fill="var(--fl)"/><text x="370" y="91" class="c" style="fill:#fff">Alertmanager</text>
+<rect x="425" y="76" width="60" height="22" rx="4" fill="var(--fl)"/><text x="455" y="91" class="c" style="fill:#fff">Loki</text>
+<rect x="490" y="76" width="70" height="22" rx="4" fill="var(--fl)"/><text x="525" y="91" class="c" style="fill:#fff">Tempo</text>
+<rect x="565" y="76" width="75" height="22" rx="4" fill="color-mix(in srgb,var(--fl) 30%,transparent)"/><text x="602" y="91" class="c">Grafana</text>
+<text class="h" x="10" y="130">TARGET</text>
+<rect x="110" y="116" width="70" height="22" rx="4" fill="var(--fl)"/><text x="145" y="131" class="c" style="fill:#fff">NestJS</text>
+<rect x="185" y="116" width="90" height="22" rx="4" fill="var(--fl)"/><text x="230" y="131" class="c" style="fill:#fff">service-kit</text>
+<rect x="280" y="116" width="80" height="22" rx="4" fill="var(--fl)"/><text x="320" y="131" class="c" style="fill:#fff">RabbitMQ</text>
+<rect x="365" y="116" width="60" height="22" rx="4" fill="color-mix(in srgb,var(--fl) 30%,transparent)"/><text x="395" y="131" class="c">Redis</text>
+<rect x="430" y="116" width="80" height="22" rx="4" fill="var(--fl)"/><text x="470" y="131" class="c" style="fill:#fff">Toxiproxy</text>
+<rect x="515" y="116" width="45" height="22" rx="4" fill="var(--fl)"/><text x="537" y="131" class="c" style="fill:#fff">k6</text>
+<text class="h" x="10" y="170">PLATFORM</text>
+<rect x="110" y="156" width="80" height="22" rx="4" fill="var(--fl)"/><text x="150" y="171" class="c" style="fill:#fff">Compose</text>
+<rect x="195" y="156" width="55" height="22" rx="4" fill="color-mix(in srgb,var(--fl) 30%,transparent)"/><text x="222" y="171" class="c">k3s</text>
+<rect x="255" y="156" width="55" height="22" rx="4" fill="color-mix(in srgb,var(--fl) 30%,transparent)"/><text x="282" y="171" class="c">Helm</text>
+<rect x="315" y="156" width="80" height="22" rx="4" fill="color-mix(in srgb,var(--fl) 30%,transparent)"/><text x="355" y="171" class="c">Terraform</text>
+<rect x="400" y="156" width="75" height="22" rx="4" fill="color-mix(in srgb,var(--fl) 30%,transparent)"/><text x="437" y="171" class="c">Argo CD</text>
+<rect x="480" y="156" width="105" height="22" rx="4" fill="color-mix(in srgb,var(--accent) 30%,transparent)"/><text x="532" y="171" class="c">Argo Rollouts</text>
+<rect x="590" y="156" width="80" height="22" rx="4" fill="color-mix(in srgb,var(--fl) 30%,transparent)"/><text x="630" y="171" class="c">SOPS/age</text>
+<rect x="675" y="156" width="95" height="22" rx="4" fill="color-mix(in srgb,var(--accent) 30%,transparent)"/><text x="722" y="171" class="c">Chaos Mesh</text>
+<rect x="775" y="156" width="85" height="22" rx="4" fill="color-mix(in srgb,var(--fl) 30%,transparent)"/><text x="817" y="171" class="c">cert-mgr</text>
+<text class="h" x="10" y="210">TOOLING</text>
+<rect x="110" y="196" width="40" height="22" rx="4" fill="var(--fl)"/><text x="130" y="211" class="c" style="fill:#fff">uv</text>
+<rect x="155" y="196" width="55" height="22" rx="4" fill="var(--fl)"/><text x="182" y="211" class="c" style="fill:#fff">pnpm</text>
+<rect x="215" y="196" width="85" height="22" rx="4" fill="color-mix(in srgb,var(--accent) 30%,transparent)"/><text x="257" y="211" class="c">Turborepo</text>
+<rect x="305" y="196" width="70" height="22" rx="4" fill="var(--fl)"/><text x="340" y="211" class="c" style="fill:#fff">Taskfile</text>
+<rect x="380" y="196" width="75" height="22" rx="4" fill="color-mix(in srgb,var(--fl) 30%,transparent)"/><text x="417" y="211" class="c">lefthook</text>
+<rect x="460" y="196" width="110" height="22" rx="4" fill="color-mix(in srgb,var(--accent) 30%,transparent)"/><text x="515" y="211" class="c">release-please</text>
+<rect x="575" y="196" width="105" height="22" rx="4" fill="var(--fl)"/><text x="627" y="211" class="c" style="fill:#fff">ruff · mypy</text>
+<rect x="685" y="196" width="105" height="22" rx="4" fill="var(--fl)"/><text x="737" y="211" class="c" style="fill:#fff">Testcontainers</text>
+<rect x="795" y="196" width="80" height="22" rx="4" fill="color-mix(in srgb,var(--bad) 30%,transparent)"/><text x="835" y="211" class="c">Go tooling</text>
+</g>
+<text class="s" x="10" y="240">Dark teal = essential · light teal = useful · amber = questionable / half-used · red = remove</text>
+</svg></figure>
+
+<h3>The observability stack, component by component</h3>
+<p>This is where interviewers probe hardest, because it looks like a lot. The key argument: <b>Faultline's input is this stack.</b> It isn't decoration around the product; it's the data source the product reads, and the stack a real customer would already run.</p>
+<div class="tcard"><h4>OpenTelemetry Collector <span class="v ess">ESSENTIAL</span></h4><dl>
+<dt>What</dt><dd>A router/processor for telemetry: receives OTLP from every service, normalizes attributes, exports metrics to Prometheus, logs to Loki, traces to Tempo.</dd>
+<dt>Where</dt><dd><code>observability/otel-collector/config.yaml</code>; every target service exports only to it (via <code>service-kit</code> and the Python worker).</dd>
+<dt>Responsibility</dt><dd>Decouple producers from backends; one place to enforce resource attributes like <code>service.version</code>.</dd>
+<dt>If removed</dt><dd>Each service needs exporter config for three backends; changing a backend means redeploying every service.</dd>
+<dt>Simpler option</dt><dd>Grafana Alloy (another collector) or direct exports. Not meaningfully simpler.</dd>
+<dt>Justified?</dt><dd>Yes: the industry-standard pipeline and the reason the system is vendor-neutral.</dd></dl></div>
+<div class="tcard"><h4>Prometheus <span class="v ess">ESSENTIAL</span></h4><dl>
+<dt>What</dt><dd>Time-series database for metrics plus a rule engine for alert and recording rules.</dd>
+<dt>Where</dt><dd>Rules in <code>observability/prometheus/rules/{alerts,slo}.yml</code>, unit-tested in <code>observability/prometheus/tests</code>; Faultline queries it in <code>evidence.py</code>, <code>service_graph.py</code> and the investigator's tools.</dd>
+<dt>Responsibility</dt><dd>Decide "something is wrong" (SLO burn, error ratio, latency) and supply RED metric windows as evidence.</dd>
+<dt>If removed</dt><dd>No alerts, so Faultline has nothing to react to; no metric evidence.</dd>
+<dt>Alternatives</dt><dd>VictoriaMetrics (same query language, less RAM; named in ADR 0005 as the fallback), Mimir/Thanos (multi-node scale; unnecessary).</dd>
+<dt>Justified?</dt><dd>Yes. Revisit only if its memory threatens the 24 GB budget.</dd></dl></div>
+<div class="tcard"><h4>Alertmanager <span class="v ess">ESSENTIAL</span></h4><dl>
+<dt>What</dt><dd>Receives firing alerts from Prometheus; groups, deduplicates, routes, retries.</dd>
+<dt>Where</dt><dd><code>observability/alertmanager/alertmanager.yml</code> → Faultline's <code>/webhooks/alertmanager</code>.</dd>
+<dt>If removed</dt><dd>Faultline would poll Prometheus and re-implement resend and retry semantics, and it would stop being something you plug into an existing setup.</dd>
+<dt>Justified?</dt><dd>Yes: it <i>is</i> Faultline's integration contract.</dd></dl></div>
+<div class="tcard"><h4>Loki <span class="v ess">ESSENTIAL</span></h4><dl>
+<dt>What</dt><dd>Log store that indexes only labels (service, level), not full text. Cheap to run; queried with LogQL.</dd>
+<dt>Where</dt><dd><code>observability/loki/config.yaml</code> (7-day retention); <code>EvidenceCollector._logs</code> pulls error/warn lines; investigator tools run fixed LogQL templates.</dd>
+<dt>If removed</dt><dd>Hypotheses lose "what the code said" (<code>timeout after 2000ms</code>, the bad deploy's <code>TypeError</code>). The prompt-injection golden depends on logs too.</dd>
+<dt>Alternatives</dt><dd>Elasticsearch/OpenSearch (full-text search, far more RAM); files (no query API).</dd>
+<dt>Justified?</dt><dd>Yes: the lightweight choice for one node.</dd></dl></div>
+<div class="tcard"><h4>Tempo <span class="v ess">ESSENTIAL</span></h4><dl>
+<dt>What</dt><dd>Trace store, queried with TraceQL; also produces service-graph metrics (who calls whom).</dd>
+<dt>Where</dt><dd><code>observability/tempo/config.yaml</code> (48 h retention); trace evidence in <code>evidence.py</code>; <code>traces_service_graph_request_total</code> drives grouping in <code>service_graph.py</code>.</dd>
+<dt>If removed</dt><dd>Grouping loses topology (ADR 0007's "one hop") and the strongest "where did the time go" evidence disappears.</dd>
+<dt>Alternatives</dt><dd>Jaeger (traces fine; service graph needs extra tooling).</dd>
+<dt>Justified?</dt><dd>Yes: it feeds both the evidence and the grouping algorithm.</dd></dl></div>
+<div class="tcard"><h4>Grafana <span class="v use">USEFUL</span></h4><dl>
+<dt>What</dt><dd>Dashboards over all three stores, plus the annotation API where deploys are recorded.</dd>
+<dt>Where</dt><dd><code>observability/grafana/</code> (provisioned dashboards); deploy annotations read in <code>EvidenceCollector._deploys</code>; evidence items link to it.</dd>
+<dt>If removed</dt><dd>Engineers lose click-through to raw data, and deploy events need another home.</dd>
+<dt>Simpler option</dt><dd>Record deploys in Faultline's own DB with a small <code>POST /api/deploys</code>. That would also remove the API's need for Grafana admin credentials (section 06).</dd>
+<dt>Justified?</dt><dd>Yes as a UI. Its second role as the deploy-event store is the weakest coupling in the stack; fine for now.</dd></dl></div>
+
+<h3>Faultline itself</h3>
+<div class="tw"><table><tr><th>Component</th><th>Used where / for</th><th>If removed</th><th>Simpler alternative</th><th>Verdict</th></tr>
+<tr><td>Python</td><td>api, investigator, chaos-lab</td><td>—</td><td>—</td><td><span class="v ess">ESSENTIAL</span> (ADR 0001)</td></tr>
+<tr><td>FastAPI + uvicorn</td><td>HTTP API, SSE, dependency-injected auth and sessions</td><td>Need another async framework</td><td>Starlette alone, Litestar</td><td><span class="v ess">ESSENTIAL</span></td></tr>
+<tr><td>Pydantic v2 + pydantic-settings</td><td>Schemas, LLM structured output, typed config</td><td>Manual validation; unchecked LLM JSON</td><td>dataclasses + hand checks</td><td><span class="v ess">ESSENTIAL</span>; also a guardrail</td></tr>
+<tr><td>PostgreSQL</td><td>Data, queue, NOTIFY, vectors, LLM cache, budgets</td><td>3–5 separate systems</td><td>SQLite (no LISTEN, weak concurrency)</td><td><span class="v ess">ESSENTIAL</span></td></tr>
+<tr><td>SQLAlchemy 2 (async)</td><td>Models, queries, row locks</td><td>Raw SQL everywhere</td><td>psycopg + SQL (workable at this size)</td><td><span class="v use">USEFUL</span></td></tr>
+<tr><td>Alembic</td><td>Migrations in <code>apps/api/migrations</code></td><td>Unversioned schema changes</td><td>Hand-run SQL files</td><td><span class="v ess">ESSENTIAL</span> once deployed</td></tr>
+<tr><td>psycopg 3</td><td>Driver for SQLAlchemy, Procrastinate, SSE LISTEN</td><td>—</td><td>asyncpg (Procrastinate needs psycopg)</td><td><span class="v ess">ESSENTIAL</span></td></tr>
+<tr><td>Procrastinate</td><td>Jobs and periodic tasks</td><td>Slow work moves into the webhook</td><td>Hand-rolled <code>SKIP LOCKED</code> loop (rebuild retries, locks, cron)</td><td><span class="v ess">ESSENTIAL</span> (ADR 0002)</td></tr>
+<tr><td>pgvector</td><td>Similar-incident search</td><td>Compute cosine in Python</td><td>Python over a few hundred rows works today</td><td><span class="v use">USEFUL</span>: cheap since Postgres is there, but not needed at current size</td></tr>
+<tr><td>httpx</td><td>All outbound HTTP</td><td>—</td><td>aiohttp</td><td><span class="v ess">ESSENTIAL</span></td></tr>
+<tr><td>itsdangerous</td><td>Signed session and OAuth-state cookies</td><td>Hand-rolled HMAC (risky)</td><td>—</td><td><span class="v ess">ESSENTIAL</span> (ADR 0014)</td></tr>
+<tr><td>LangGraph</td><td>Orders 4 nodes in <code>graph.py</code></td><td>4 sequential <code>await</code>s (~20 lines)</td><td>Plain functions</td><td><span class="v q">QUESTIONABLE</span> today; see below</td></tr>
+<tr><td>opentelemetry-api (no SDK)</td><td>LLM spans in <code>llm/client.py</code></td><td>Nothing changes: spans are no-ops</td><td>—</td><td><span class="v q">HALF-USED</span>: finish (ADR 0016) or drop the claim</td></tr>
+<tr><td>React 19 + Vite + TS strict</td><td>Incident UI</td><td>No UI</td><td>Server-rendered HTML + HTMX: genuinely simpler for a read-mostly UI</td><td><span class="v use">USEFUL</span>; defensible as the industry default</td></tr>
+<tr><td>TanStack Query</td><td>Fetch/cache/invalidate; pairs with SSE events</td><td>Hand-written cache and loading logic</td><td>fetch + useEffect (more bugs)</td><td><span class="v ess">ESSENTIAL</span> for the SSE-invalidate pattern</td></tr>
+<tr><td>React Router</td><td>5 pages</td><td>Hand-rolled routing</td><td>—</td><td><span class="v use">USEFUL</span></td></tr></table></div>
+<div class="prod"><div class="lbl">The honest LangGraph answer</div><p>Today the graph is a straight line with one degradation branch, so LangGraph does what four function calls could do. ADR 0003 kept it thin on purpose, so it can be removed without touching any safety code. Two defensible positions: <b>keep it</b>, because the likely next step (a conditional second tool round, if the benchmark shows answers missing evidence) is exactly what it's for; or <b>remove it</b> and add it back when that branch exists. Either is fine. What's not fine is claiming it does more than it does. I'd keep it, with ADR 0008's revisit trigger as the deadline for using it properly.</p></div>
+
+<h3>Target system and chaos</h3>
+<div class="tw"><table><tr><th>Component</th><th>Purpose in Faultline</th><th>If removed</th><th>Verdict</th></tr>
+<tr><td>NestJS services ×4 + Python worker</td><td>A realistic polyglot system to observe and break</td><td>Nothing to evaluate against</td><td><span class="v ess">ESSENTIAL</span></td></tr>
+<tr><td><code>@faultline/service-kit</code></td><td>Identical OTel, logging, health and fault hooks in every Node service</td><td>Four copies drift; inconsistent telemetry → noisy evals</td><td><span class="v ess">ESSENTIAL</span></td></tr>
+<tr><td>RabbitMQ</td><td>Async path; the <code>queue_backlog</code> fault</td><td>A whole failure category disappears</td><td><span class="v ess">ESSENTIAL</span> for the benchmark</td></tr>
+<tr><td>Redis</td><td>Inventory cache; the <code>cache_outage</code> fault</td><td>One fault class fewer</td><td><span class="v use">USEFUL</span></td></tr>
+<tr><td>Target Postgres + <code>pg</code> (no ORM)</td><td>Pool exhaustion and slow-query faults need pool control</td><td>Two core faults lost</td><td><span class="v ess">ESSENTIAL</span></td></tr>
+<tr><td>Payment gateway mock</td><td>Third-party dependency failures</td><td><code>upstream_timeout</code> lost</td><td><span class="v ess">ESSENTIAL</span></td></tr>
+<tr><td>Toxiproxy</td><td>Real network faults the app can't see (ground-truth isolation)</td><td>Network faults faked in-app, leaking ground truth</td><td><span class="v ess">ESSENTIAL</span></td></tr>
+<tr><td>k6</td><td>Always-on traffic; capacity and alert-storm tests</td><td>Faults produce no symptoms; claims unprovable</td><td><span class="v ess">ESSENTIAL</span></td></tr>
+<tr><td>Chaos Mesh</td><td>Pod kill, network partition, CPU stress on Kubernetes</td><td>3 extra fault types lost; the core 10 still work</td><td><span class="v q">QUESTIONABLE</span> until the cloud is live, and only safe once resource limits exist (section 13)</td></tr></table></div>
+
+<h3>Platform and delivery</h3>
+<div class="tw"><table><tr><th>Component</th><th>Problem it solves here</th><th>Simpler alternative</th><th>Verdict</th></tr>
+<tr><td>Docker + Compose</td><td>Whole system on a laptop and in CI with one command</td><td>—</td><td><span class="v ess">ESSENTIAL</span></td></tr>
+<tr><td>k3s + Helm (+ k3d in CI)</td><td>24/7 host, probes, rollouts, Chaos Mesh; charts proven in CI</td><td>Compose on the VM</td><td><span class="v use">USEFUL</span>: justified by ADR 0010's goals, not by load</td></tr>
+<tr><td>Terraform + state bucket</td><td>Reproducible VM and network; rebuild after loss</td><td>Console clicks + a runbook</td><td><span class="v use">USEFUL</span>: cheap, and makes disaster recovery real</td></tr>
+<tr><td>Argo CD (app of apps)</td><td>Git is the truth; no cluster credentials in CI; drift correction</td><td><code>helm upgrade</code> from CI over SSH</td><td><span class="v use">USEFUL</span></td></tr>
+<tr><td>Argo Rollouts</td><td>Canaries for target services → realistic bad-deploy incidents</td><td>Plain Deployments (<code>bad_deploy</code> already works without it)</td><td><span class="v q">QUESTIONABLE</span>: one more controller for a scenario that already exists</td></tr>
+<tr><td>SOPS + age + KSOPS</td><td>Encrypted secrets in Git, GitOps-compatible</td><td><code>kubectl create secret</code> by hand (not reproducible)</td><td><span class="v use">USEFUL</span></td></tr>
+<tr><td>Traefik + cert-manager + DuckDNS</td><td>HTTPS on a free domain; Traefik ships with k3s</td><td>Caddy, Cloudflare Tunnel</td><td><span class="v use">USEFUL</span></td></tr>
+<tr><td>GHCR multi-arch images</td><td>ARM node needs arm64; SHA tags for GitOps</td><td>—</td><td><span class="v ess">ESSENTIAL</span> for the cloud plan</td></tr>
+<tr><td>OCI Always Free A1</td><td>The only free tier big enough</td><td>—</td><td><span class="v ess">ESSENTIAL</span> under ₹0</td></tr></table></div>
+
+<h3>Repository tooling</h3>
+<div class="tw"><table><tr><th>Tool</th><th>Purpose</th><th>Verdict and reason</th></tr>
+<tr><td>uv workspace</td><td>Fast, locked Python deps across api, investigator, chaos-lab</td><td><span class="v ess">ESSENTIAL</span></td></tr>
+<tr><td>pnpm workspace</td><td>Node deps; links <code>service-kit</code> into services</td><td><span class="v ess">ESSENTIAL</span></td></tr>
+<tr><td>Turborepo</td><td>Task ordering (<code>^build</code> builds service-kit first) + caching</td><td><span class="v q">QUESTIONABLE</span>: <code>pnpm -r</code> already runs in dependency order and caching gains are small at 6 packages. Cheap, so keep unless it causes friction.</td></tr>
+<tr><td>Taskfile</td><td>One command vocabulary over Python, Node, Docker</td><td><span class="v ess">ESSENTIAL</span>; also the best thing to point agents at</td></tr>
+<tr><td>ruff, mypy strict, ESLint, Prettier, TS strict</td><td>Catch errors before review</td><td><span class="v ess">ESSENTIAL</span>, doubly so with AI-written code</td></tr>
+<tr><td>pytest, Vitest, Testcontainers</td><td>Tests against a real Postgres</td><td><span class="v ess">ESSENTIAL</span></td></tr>
+<tr><td>lefthook</td><td>Fast local feedback before commit</td><td><span class="v use">USEFUL</span>; CI is the real gate</td></tr>
+<tr><td>gitleaks, CodeQL, Dependabot</td><td>Secrets, code scanning, dependency updates</td><td><span class="v ess">ESSENTIAL</span> for a public repo</td></tr>
+<tr><td>release-please + CHANGELOG</td><td>Versions and changelog from commits</td><td><span class="v q">QUESTIONABLE</span>: nobody installs Faultline by version and deploys use SHAs. Useful only as readable history; low cost.</td></tr>
+<tr><td>Go CI job, gofmt hook</td><td>Go services that no longer exist</td><td><span class="v rm">REMOVE</span></td></tr></table></div>
+</section>
+
+<!-- r22 -->
+<section id="r22">
+<div class="num">22 · Keep it lean</div>
+<h2>The real cost of a component, and the lean-up list</h2>
+<figure><svg viewBox="0 0 900 180" role="img" aria-label="Cost of a component">
+<text class="h" x="10" y="20">WHAT ADDING ONE COMPONENT REALLY COSTS</text>
+<rect class="bx am" x="10" y="40" width="160" height="60" rx="8"/><text class="c b" x="90" y="66">Install</text><text class="c s" x="90" y="84">the visible 5%</text>
+<rect class="bx" x="190" y="40" width="130" height="60" rx="8"/><text class="c" x="255" y="66">upgrades</text><text class="c s" x="255" y="84">CVEs, breaking changes</text>
+<rect class="bx" x="330" y="40" width="130" height="60" rx="8"/><text class="c" x="395" y="66">monitoring</text><text class="c s" x="395" y="84">it can fail too</text>
+<rect class="bx" x="470" y="40" width="130" height="60" rx="8"/><text class="c" x="535" y="66">memory/CPU</text><text class="c s" x="535" y="84">on a 24 GB node</text>
+<rect class="bx" x="610" y="40" width="130" height="60" rx="8"/><text class="c" x="675" y="66">docs + context</text><text class="c s" x="675" y="84">agents must learn it</text>
+<rect class="bx" x="750" y="40" width="140" height="60" rx="8"/><text class="c" x="820" y="66">explaining it</text><text class="c s" x="820" y="84">in every interview</text>
+<text class="s" x="10" y="135">A component earns its place when it removes more of these costs elsewhere than it adds. Postgres-as-queue removes a whole broker; Turborepo removes almost nothing.</text>
+<text class="s" x="10" y="155">"Big companies use it" is not a reason. "Without it, X fails in this specific way" is.</text>
+</svg></figure>
+<h3>Lean-up checklist (small, safe, one PR)</h3>
+<ul class="check">
+<li><b>Delete</b> the Go job in <code>.github/workflows/ci.yml</code> and the <code>gofmt</code> hook in <code>lefthook.yml</code>.<small>Verify: CI green; <code>git grep -n "gofmt"</code> returns nothing.</small></li>
+<li><b>Fix</b> <code>ROADMAP.md</code> (Go → NestJS), <code>packages/README.md</code>, and the README layout line.</li>
+<li><b>Annotate</b> ADR 0002 and 0007 with "see ADR 0013". Don't rewrite accepted ADRs; annotate or supersede them.</li>
+<li><b>Decide</b> where the four root HTML guides live: <code>docs/guides/</code>, or out of git.</li>
+<li><b>Decide</b> on <code>opentelemetry-api</code>: finish it with the SDK (ADR 0016) or remove the "every call is traced" claim from ADR 0004/0008.</li>
+</ul>
+<h3>Decide later, with a trigger</h3>
+<table><tr><th>Item</th><th>Keep while…</th><th>Remove when…</th></tr>
+<tr><td>LangGraph</td><td>a conditional or looping branch is planned</td><td>ADR 0008's revisit passes with no branch built</td></tr>
+<tr><td>Argo Rollouts</td><td>canary-rollback incidents are part of the demo</td><td>the cloud launches without using them</td></tr>
+<tr><td>Chaos Mesh</td><td>Kubernetes-level faults are in the benchmark</td><td>nightly captures keep running only on compose</td></tr>
+<tr><td>Turborepo, release-please</td><td>they cause no friction</td><td>an upgrade or config problem costs more than an hour</td></tr>
+<tr><td>pgvector</td><td>similar incidents are shown</td><td>— (cheap; keep)</td></tr></table>
+</section>
+
+<!-- r23 -->
+<section id="r23">
+<div class="num">23 · Guardrails as code</div>
+<h2>Every important rule, and what actually enforces it</h2>
+<p>An agent follows written rules most of the time. "Most of the time" isn't good enough for rules that protect safety or data. This maps each rule in CLAUDE.md, the ADRs and this review to its enforcement.</p>
+<div class="tw"><table><tr><th>Rule</th><th>Enforced today by</th><th>Gap → cheapest enforcement</th></tr>
+<tr><td>Read-only: Faultline never remediates</td><td>Tools only issue query requests; no write paths in the investigator</td><td>Test that every <code>ToolRunner</code> method only calls query endpoints <span class="st should">SHOULD</span></td></tr>
+<tr><td>Investigator has no DB / HTTP-framework code (ADR 0008)</td><td>Convention</td><td><code>import-linter</code> contract in CI <span class="st should">SHOULD</span></td></tr>
+<tr><td>Telemetry never in the instruction part of a prompt</td><td><code>prompts.py</code> structure + injection-decoy golden in the eval gate</td><td>Test that system prompts are constants with no placeholders <span class="st wait">CAN WAIT</span></td></tr>
+<tr><td>Every hypothesis cites existing evidence</td><td><code>verify.py</code> + citation-validity gate</td><td>✓ enforced</td></tr>
+<tr><td>No telemetry names an active fault</td><td>Convention; <code>/chaos</code> routes not instrumented</td><td>e2e check: during a fault, Loki/Tempo contain no fault names <span class="st should">SHOULD</span></td></tr>
+<tr><td>Faultline doesn't depend on target infrastructure</td><td>Separate compose files and networks</td><td>NetworkPolicy on Kubernetes (section 13) <span class="st should">SHOULD</span></td></tr>
+<tr><td>Jobs idempotent; every non-terminal state has a way out</td><td>Code review</td><td>Reaper test (ADR 0015); a run-twice test per job <span class="st should">SHOULD</span></td></tr>
+<tr><td>No secrets in Git</td><td>gitleaks (hook + CI), <code>.env</code> check in CI</td><td>✓ enforced</td></tr>
+<tr><td>Production refuses default secrets</td><td>Only <code>SESSION_SECRET</code></td><td>Extend the check + test <span class="st must">MUST</span></td></tr>
+<tr><td>API ↔ UI types agree</td><td>Nothing</td><td>OpenAPI codegen diff in CI <span class="st should">SHOULD</span></td></tr>
+<tr><td>Migrations backward-compatible</td><td>Nothing</td><td>CONTRIBUTING rule + up/down/up test <span class="st should">SHOULD</span></td></tr>
+<tr><td>AI quality doesn't regress</td><td>Eval gate</td><td>✓ once cassettes exist</td></tr>
+<tr><td>Conventional commits</td><td>commit-msg hook + PR-title CI job</td><td>✓ enforced</td></tr>
+<tr><td>₹0, no paid services</td><td>Convention</td><td>Fine as convention: it's a human decision, not a code property</td></tr></table></div>
+<div class="analogy"><span class="ic">🧱</span><p>A rule written only in prose is a "please don't" sign; a rule in CI is a wall. You need some signs, because they explain intent. But every rule whose violation would be expensive should eventually become a wall. With agents writing most diffs, that matters more, not less: they are fast, confident, and never tired of trying the shortcut.</p></div>
+</section>
+
+<!-- r24 -->
+<section id="r24">
+<div class="num">24 · Working session template</div>
+<h2>Running one AI-assisted change on Faultline, end to end</h2>
+<figure><svg viewBox="0 0 960 150" role="img" aria-label="Session flow">
+<rect class="bx am" x="10" y="40" width="140" height="70" rx="8"/><text class="c b" x="80" y="66">Issue</text><text class="c s" x="80" y="84">problem, done-means,</text><text class="c s" x="80" y="98">links to §/ADR</text>
+<rect class="bx fl" x="170" y="40" width="140" height="70" rx="8"/><text class="c b" x="240" y="66">Plan first</text><text class="c s" x="240" y="84">agent proposes;</text><text class="c s" x="240" y="98">you approve/adjust</text>
+<rect class="bx fl" x="330" y="40" width="140" height="70" rx="8"/><text class="c b" x="400" y="66">Failing test</text><text class="c s" x="400" y="84">proves the bug</text><text class="c s" x="400" y="98">is visible</text>
+<rect class="bx" x="490" y="40" width="140" height="70" rx="8"/><text class="c b" x="560" y="66">Implement</text><text class="c s" x="560" y="84">small diff,</text><text class="c s" x="560" y="98">one idea</text>
+<rect class="bx good" x="650" y="40" width="140" height="70" rx="8"/><text class="c b" x="720" y="66">Verify</text><text class="c s" x="720" y="84">task py:check, run it,</text><text class="c s" x="720" y="98">read every line</text>
+<rect class="bx good" x="810" y="40" width="140" height="70" rx="8"/><text class="c b" x="880" y="66">Record</text><text class="c s" x="880" y="84">ADR status, docs,</text><text class="c s" x="880" y="98">CLAUDE.md if new rule</text>
+<path class="ln" d="M150 75h18M310 75h18M470 75h18M630 75h18M790 75h18" marker-end="url(#m)"/>
+</svg></figure>
+<h3>Example: the first MUST item, as you'd hand it to an agent</h3>
+<pre>Task: investigations can stay "running" forever (review §05 #2, ADR 0015).
+
+Context: apps/api/src/faultline_api/jobs.py (request_investigation, investigate_task),
+         investigation.py (run_investigation). Periodic-task pattern: sweep_ungrouped and
+         auto_resolve in jobs.py.
+
+Constraints: no new dependencies; the job must be idempotent; keep the queueing_lock
+             pattern; schema changes only as backward-compatible migrations.
+
+Done means:
+ 1. test: a run with status=running and started_at 11 min ago is marked failed
+    ("abandoned") by reap_stale_investigations, and request_investigation then succeeds
+ 2. test: CancelledError during a run leaves the row failed, and the error re-raises
+ 3. task py:check green
+ 4. ADR 0015 status -> accepted
+
+First show me the plan and any alternatives. Don't write code yet.</pre>
+<p>What's in it: the problem with a link to the reasoning, the exact files, constraints that come from ADRs, and checkable acceptance criteria. What isn't: generic instructions like "write clean, well-tested code". The agent can find the code itself; it can't guess your constraints.</p>
+<h3>Review checklist for an AI-written PR on Faultline</h3>
+<ul class="check">
+<li>Can I explain every changed line? If not, I ask or remove it.</li>
+<li>Does it add a dependency, component, table or env var? Is the problem it solves written down?</li>
+<li>What happens if this code runs twice? Crashes halfway? Runs during a deploy?</li>
+<li>Did it touch a contract (API schema, evidence-id format, migration, webhook payload)?</li>
+<li>Is there a test that fails without this change?</li>
+<li>Did it cross a boundary (investigator → DB, telemetry → prompt instructions, target ↔ Faultline infra)?</li>
+<li>Are the docs, ADRs and CLAUDE.md still true after this change?</li>
+</ul>
+<p style="margin-top:30px;color:var(--muted)">Part 2 (sections 19–24) added 12 Dec 2026, reviewed against the same commit. Sections 00–18 are unchanged.</p>
+</section>
+
+</main>
+</body>
+</html>
