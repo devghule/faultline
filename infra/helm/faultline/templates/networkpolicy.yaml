@@ -1,0 +1,18 @@
+{{- /* Only pods in Faultline's own namespace (API, worker, migrations, backup/restore jobs) may
+reach Faultline's Postgres. A compromised target service cannot read or change incidents. */}}
+{{- if .Values.networkPolicies }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: faultline-db-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: faultline-db
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+      ports:
+        - { protocol: TCP, port: 5432 }
+{{- end }}
