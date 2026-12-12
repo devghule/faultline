@@ -37,18 +37,19 @@ helm install observability infra/helm/observability -n observability --create-na
   --set priorityClassName=faultline-critical
 helm install target infra/helm/target-system -n target --create-namespace \
   --set createSecret=true --set image.tag="$TAG"
-# S3Mock stands in for OCI Object Storage so the backup CronJob and restore can be exercised
-# (MinIO's images are no longer on Docker Hub). It accepts any credentials.
+# SeaweedFS stands in for OCI Object Storage so the backup CronJob and restore can be exercised
+# (MinIO's images left Docker Hub; S3Mock aborted aws-cli uploads). No S3 auth is configured,
+# so any credentials work.
 kubectl create namespace faultline
 kubectl -n faultline create secret generic faultline-backup-s3 \
   --from-literal=AWS_ACCESS_KEY_ID=test --from-literal=AWS_SECRET_ACCESS_KEY=test
-kubectl -n faultline run s3 --image=adobe/s3mock:5.2.3 --port=9090 \
-  --env=COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS=faultline-db-backups
-kubectl -n faultline expose pod s3 --port=9090
+kubectl -n faultline run s3 --image=chrislusf/seaweedfs:4.57 --port=8333 \
+  -- server -s3 -dir=/data
+kubectl -n faultline expose pod s3 --port=8333
 helm install faultline infra/helm/faultline -n faultline \
   --set createSecret=true --set image.tag="$TAG" --set auth.mode=disabled \
   --set priorityClassName=faultline-critical \
-  --set backup.enabled=true --set backup.endpoint=http://s3:9090 --set backup.region=us-east-1
+  --set backup.enabled=true --set backup.endpoint=http://s3:8333 --set backup.region=us-east-1
 
 echo "--- wait for workloads"
 for ns in observability target faultline; do
@@ -103,10 +104,11 @@ if [ "${CHAOS_MESH:-0}" = 1 ]; then
 fi
 echo "--- backup and restore drill (ADR 0017)"
 kubectl -n faultline wait --for=condition=ready pod/s3 --timeout=180s
-# Can a plain client talk to the S3 stand-in at all? Separates "S3 is broken" from "upload is".
+# Create the bucket once the S3 stand-in answers (it takes a few seconds after the pod starts).
 kubectl -n faultline run s3-check --rm -i --restart=Never --image=amazon/aws-cli:2.27.0 \
   --env=AWS_ACCESS_KEY_ID=test --env=AWS_SECRET_ACCESS_KEY=test --env=AWS_DEFAULT_REGION=us-east-1 \
-  -- --endpoint-url http://s3:9090 s3 ls || echo "s3-check failed"
+  --command -- sh -c 'for i in $(seq 1 30); do
+    aws --endpoint-url http://s3:8333 s3 mb s3://faultline-db-backups && exit 0; sleep 4; done; exit 1'
 kubectl -n faultline create job backup-now --from=cronjob/faultline-db-backup
 if ! kubectl -n faultline wait --for=condition=complete job/backup-now --timeout=300s; then
   echo "--- S3 stand-in log"; kubectl -n faultline logs pod/s3 --tail=80 || true
