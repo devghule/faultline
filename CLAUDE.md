@@ -11,7 +11,8 @@ confirm with the owner between stages.
 
 ## Commands
 - `task setup` once; `task all:up` / `task all:down` for the full local stack (needs Docker)
-- `task py:check`: ruff, ruff format, mypy, pytest (same as CI). DB tests need Docker (Testcontainers)
+- `task py:check`: ruff, ruff format, mypy, import-linter, pytest (same as CI). DB tests need Docker (Testcontainers)
+- `task api:types` after changing an API schema: regenerates `apps/web` OpenAPI types (CI fails if stale)
 - `task web:check`: lint, typecheck, test, build for the TS workspace
 - `uv run pytest apps/api/tests/test_x.py -q` for one file
 

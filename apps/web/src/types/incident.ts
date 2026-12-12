@@ -1,4 +1,4 @@
-/** Mirrors faultline_api/schemas.py. Keep the two in sync. */
+/** Mirrors faultline_api/schemas.py; api.contract.ts checks it against the OpenAPI schema. */
 
 export type IncidentStatus = "open" | "investigating" | "resolved";
 

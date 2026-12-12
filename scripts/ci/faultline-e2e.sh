@@ -49,6 +49,24 @@ wait_for 60 "timeline events" has_timeline
 wait_for 180 "a changed metric in the evidence" has_evidence
 wait_for 60 "service graph with payment-service" has_graph
 
+# Ground-truth isolation (CLAUDE.md): while the fault is active, no telemetry may name it,
+# or the investigator could read the answer instead of finding it. /chaos routes are not
+# instrumented, so neither logs nor traces may mention the fault type or the chaos API.
+LOKI="${LOKI:-http://localhost:3100}"
+TEMPO="${TEMPO:-http://localhost:3200}"
+leaks=$(curl -fsS -G "$LOKI/loki/api/v1/query_range" \
+  --data-urlencode 'query={service_name=~".+"} |~ "(?i)(error_rate|/chaos|x-chaos-token)"' \
+  --data-urlencode "start=$(( start * 1000000000 ))" --data-urlencode limit=5 \
+  | jq '[.data.result[].values[]] | length')
+spans=$(curl -fsS -G "$TEMPO/api/search" \
+  --data-urlencode 'q={ span.http.route =~ "/chaos.*" || span.url.path =~ "/chaos.*" || name =~ "(?i).*chaos.*" }' \
+  --data-urlencode "start=$start" --data-urlencode "end=$(date +%s)" | jq '.traces | length')
+if [ "$leaks" -gt 0 ] || [ "$spans" -gt 0 ]; then
+  echo "ground-truth leak: $leaks log lines and $spans traces name the fault or the chaos API" >&2
+  exit 1
+fi
+echo "ground truth isolated: no logs or traces name the active fault"
+
 # M3: an investigation runs automatically and always finishes (without API keys it
 # fails cleanly with "no provider configured"; it must never hang in queued/running).
 investigation_done() {

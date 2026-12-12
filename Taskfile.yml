@@ -160,7 +160,15 @@ tasks:
       - uv run ruff check .
       - uv run ruff format --check .
       - uv run mypy
+      - uv run lint-imports
       - uv run pytest -q
+
+  api:types:
+    desc: Regenerate apps/web OpenAPI schema and TS types after changing API schemas
+    cmds:
+      - uv run python scripts/web/gen-api-types.py
+      - pnpm --filter @faultline/web gen:api
+      - pnpm exec prettier --write apps/web/openapi.json apps/web/src/types/api.gen.ts
 
   lint:
     desc: Lint everything

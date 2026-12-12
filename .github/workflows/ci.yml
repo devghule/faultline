@@ -53,6 +53,7 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy
+      - run: uv run lint-imports
       - run: uv run pytest -q
       - name: Fetch the Chaos Lab benchmark (captured goldens and cassettes)
         run: |
@@ -86,6 +87,31 @@ jobs:
       - run: pnpm turbo run lint typecheck test build
         env:
           TURBO_TELEMETRY_DISABLED: "1"
+
+  api-contract:
+    name: API contract (OpenAPI -> UI types)
+    needs: detect
+    if: needs.detect.outputs.python == 'true' && needs.detect.outputs.node == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: uv sync --all-packages --frozen
+      - run: pnpm install --frozen-lockfile
+      - name: Regenerate the schema and types; fail if they differ from what is committed
+        run: |
+          uv run python scripts/web/gen-api-types.py
+          pnpm --filter @faultline/web gen:api
+          pnpm exec prettier --write apps/web/openapi.json apps/web/src/types/api.gen.ts
+          git diff --exit-code -- apps/web/openapi.json apps/web/src/types/api.gen.ts \
+            || { echo "::error::API changed: run 'task api:types' and commit the result"; exit 1; }
 
   stack-smoke:
     name: Local stack smoke test
@@ -332,6 +358,7 @@ jobs:
         pr-title,
         python,
         node,
+        api-contract,
         stack-smoke,
         obs-smoke,
         target-smoke,
