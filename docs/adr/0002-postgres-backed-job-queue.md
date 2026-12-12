@@ -3,6 +3,10 @@
 - **Status:** accepted
 - **Date:** 2026-11-30
 
+> **Note (2026-12-12):** superseded in part by [ADR 0013](0013-enqueue-after-commit.md). The code
+> enqueues *after* the transaction commits, with a sweeper for jobs lost in between, rather than in
+> the same transaction. The "transactional enqueue" consequence below describes the original intent.
+
 ## Context
 Faultline runs investigations as background jobs. A monitoring tool that shares infrastructure with what it monitors goes blind exactly when it is needed.
 

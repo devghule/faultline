@@ -11,7 +11,7 @@ Status `proposed` = agreed direction, not built yet.
 | [0004](0004-free-online-llm-providers.md) | Free online providers, fallback, record/replay | easy | real users or private telemetry (needs no-training paid tier) |
 | [0005](0005-zero-cost-infrastructure.md) | ₹0 infrastructure | moderate | uptime requirements beyond one node |
 | [0006](0006-target-system-and-telemetry.md) | Target system, OTel pipeline, ground-truth isolation | moderate | adding new fault classes or runtimes |
-| [0007](0007-faultline-core.md) | Webhook, dedupe, grouping, snapshots, NOTIFY→SSE, GitHub OAuth | moderate | grouping accuracy < target in benchmark; >~200 concurrent UI users (SSE holds a DB connection each) |
+| [0007](0007-faultline-core.md) | Webhook, dedupe, grouping, snapshots, NOTIFY→SSE, GitHub OAuth | moderate | grouping accuracy < target in benchmark (partly superseded by 0012, 0013) |
 | [0008](0008-ai-investigator.md) | Fixed 4-node graph, cite-or-drop | easy | benchmark shows a loop/agentic variant beats it within budget |
 | [0009](0009-chaos-lab-and-benchmark.md) | Chaos Lab, baseline, CI gate | easy | dataset large enough to report confidence intervals |
 | [0010](0010-cloud-platform.md) | OCI A1 single-node k3s, Argo CD, SOPS | hard (platform) | need for HA, or OCI capacity unavailable |
