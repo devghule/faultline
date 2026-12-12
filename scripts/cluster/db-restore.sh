@@ -52,7 +52,10 @@ spec:
               [ -n "\$name" ] || { echo "no backups found" >&2; exit 1; }
               echo "restoring \$name"
               \$s3 cp "s3://$bucket/faultline/\$name" /dump/restore.dump
-          env: [{ name: AWS_DEFAULT_REGION, value: "$region" }]
+          env:
+            - { name: AWS_DEFAULT_REGION, value: "$region" }
+            - { name: AWS_REQUEST_CHECKSUM_CALCULATION, value: when_required }
+            - { name: AWS_RESPONSE_CHECKSUM_VALIDATION, value: when_required }
           envFrom: [{ secretRef: { name: $s3secret } }]
           volumeMounts: [{ name: dump, mountPath: /dump }]
       containers:
