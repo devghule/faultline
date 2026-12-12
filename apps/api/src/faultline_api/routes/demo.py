@@ -18,19 +18,27 @@ SessionDep = Annotated[AsyncSession, Depends(get_session)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
 
 
-def client_ip(request: Request) -> str:
-    # Traefik appends the real client to X-Forwarded-For; the first entry is the client.
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+def client_ip(request: Request, trusted_proxy_hops: int) -> str:
+    """The visitor's IP for rate limiting.
+
+    Each trusted proxy appends the address it saw to X-Forwarded-For, so the entry
+    added by the outermost trusted proxy is the n-th from the right. Entries to its
+    left were written by the client and can be anything.
+    """
+    peer = request.client.host if request.client else "unknown"
+    if trusted_proxy_hops == 0:
+        return peer
+    hops = [h.strip() for h in request.headers.get("x-forwarded-for", "").split(",") if h.strip()]
+    if len(hops) < trusted_proxy_hops:
+        return peer
+    return hops[-trusted_proxy_hops]
 
 
 @router.get("")
 async def demo_status(
     request: Request, session: SessionDep, settings: SettingsDep
 ) -> dict[str, Any]:
-    visitor = demo.visitor_id(settings, client_ip(request))
+    visitor = demo.visitor_id(settings, client_ip(request, settings.trusted_proxy_hops))
     return await demo.status(session, settings, visitor, datetime.now(UTC))
 
 
@@ -47,7 +55,7 @@ async def break_something(
     session: SessionDep,
     settings: SettingsDep,
 ) -> dict[str, Any]:
-    visitor = demo.visitor_id(settings, client_ip(request))
+    visitor = demo.visitor_id(settings, client_ip(request, settings.trusted_proxy_hops))
     try:
         async with session.begin(), httpx.AsyncClient(timeout=10) as http:
             run = await demo.start(session, settings, http, body.fault, visitor)

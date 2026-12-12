@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     grouping_window_s: int = Field(default=600, ge=30)
     auto_resolve_after_s: int = Field(default=300, ge=0)
     evidence_lookback_s: int = Field(default=900, ge=60)
+    # A run queued or running longer than this is marked failed by the sweeper (ADR 0015).
+    investigation_stale_after_s: int = Field(default=900, ge=60)
 
     # Auth (ADR 0007).
     faultline_auth_mode: Literal["github", "disabled"] = "github"
@@ -56,6 +58,12 @@ class Settings(BaseSettings):
     demo_fault_s: int = 300
     demo_cooldown_s: int = 120
     demo_per_visitor_per_hour: int = 3
+    # Reverse proxies in front of the API that append to X-Forwarded-For (Traefik = 1).
+    # 0 trusts no header and uses the socket peer, so a client cannot pick its own IP.
+    trusted_proxy_hops: int = Field(default=0, ge=0)
+    # Only for throwaway clusters (k3d in CI): lets APP_ENV=production start with the
+    # placeholder secrets from .env.example and the Helm devSecrets.
+    allow_insecure_defaults: bool = False
     # Machine access for the in-cluster Chaos Lab (ADR 0010): a request with
     # "Authorization: Bearer <token>" acts as the user "chaos-lab". Empty disables it.
     automation_token: SecretStr = SecretStr("")
@@ -71,6 +79,27 @@ class Settings(BaseSettings):
     github_model: str = "openai/gpt-4.1-mini"
     llm_rate_limit_wait_s: float = 120.0
     llm_mode: Literal["live", "record", "replay"] = "live"
+
+    def insecure_defaults(self) -> list[str]:
+        """Settings still at a placeholder that would be unsafe in production."""
+
+        def placeholder(value: SecretStr) -> bool:
+            v = value.get_secret_value()
+            return v == "" or v.startswith("local-dev") or "change-me" in v
+
+        problems = []
+        if placeholder(self.alert_webhook_token):
+            problems.append("ALERT_WEBHOOK_TOKEN")
+        if self.faultline_auth_mode == "github" and placeholder(self.session_secret):
+            problems.append("SESSION_SECRET")
+        if self.faultline_auth_mode == "disabled":
+            problems.append("FAULTLINE_AUTH_MODE=disabled")
+        if self.demo_enabled and placeholder(self.demo_ip_salt):
+            problems.append("DEMO_IP_SALT")
+        if self.demo_enabled and placeholder(self.demo_chaos_token):
+            problems.append("DEMO_CHAOS_TOKEN")
+        return problems
+
     llm_cassette_path: str | None = None
     llm_max_calls_per_run: int = 8
     llm_max_tokens_per_run: int = 60_000

@@ -3,8 +3,24 @@
 ## What this is
 Faultline: an AI incident-triage copilot. Alerts → grouped incident → evidence gathered from Prometheus/Loki/Tempo + deploys → ranked root-cause hypotheses with evidence citations. **Read-only. It never remediates.** Evaluated by a Chaos Lab that injects known faults into `target-system/`.
 
-## Build order (do not skip ahead)
-build → improve AI → improve cloud → deploy. Milestones M0–M6 in ROADMAP.md. Work in stages and confirm with the owner between stages.
+## Current phase: hardening, then deploy
+M0–M6 are built (ROADMAP.md). The work now is making the foundation reliable, not adding features:
+fixes from `Faultline production review` (docs/study/) and ADRs 0012–0017. Deploy is blocked on
+issues #84 (OCI/DuckDNS accounts), #70 (LLM keys) and #82 (nightly captures). Work in stages and
+confirm with the owner between stages.
+
+## Commands
+- `task setup` once; `task all:up` / `task all:down` for the full local stack (needs Docker)
+- `task py:check`: ruff, ruff format, mypy, pytest (same as CI). DB tests need Docker (Testcontainers)
+- `task web:check`: lint, typecheck, test, build for the TS workspace
+- `uv run pytest apps/api/tests/test_x.py -q` for one file
+
+## Where things are
+- `apps/api`: FastAPI + Procrastinate worker (`jobs.py`), DB models, routes, `/metrics`
+- `apps/investigator`: LangGraph investigator + LLM layer. **No DB code here** (ADR 0008)
+- `apps/web`: React UI. `target-system/`: the system being watched. `chaos-lab/`: fault injection + evals
+- `observability/`: collector, Prometheus rules (+ promtool tests), Alertmanager, Grafana
+- `infra/docker` (compose), `infra/helm` (k3s charts), `infra/terraform` (OCI), `docs/adr` (decisions)
 
 ## Locked decisions (see docs/adr/)
 - Faultline backend: **Python**, FastAPI, Pydantic v2, SQLAlchemy 2.0 + Alembic, **uv** workspace
@@ -25,6 +41,13 @@ build → improve AI → improve cloud → deploy. Milestones M0–M6 in ROADMAP
 - Infra: docker compose locally; k3s + Helm + Terraform on Oracle Cloud Always Free; Argo CD in M5
 - Tests: pytest, Vitest, Testcontainers, k6
 - Budget: **₹0**. No paid services, ever
+
+## Rules for every change
+- Every new background job ends in a terminal state; long-running work has a sweeper (ADR 0015)
+- Production must refuse placeholder secrets (`Settings.insecure_defaults`); never add a default secret
+- Never trust client-written headers for identity or rate limits (`TRUSTED_PROXY_HOPS`)
+- Faultline's own alerts carry `component: faultline` and never route to Faultline's webhook
+- Run `task py:check` (and `task web:check` for TS) before saying a change is done; say so if Docker tests could not run
 
 ## Conventions
 - Conventional Commits; branch per issue; PRs into protected `main`; `ci-ok` must pass

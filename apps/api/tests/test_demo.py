@@ -22,11 +22,13 @@ DEMO: dict[str, Any] = {
     "faultline_auth_mode": "github",
     "public_read": True,
     "session_secret": "s" * 32,
+    "trusted_proxy_hops": 1,
 }
 
 
 def ip(n: int) -> dict[str, str]:
-    return {**CSRF, "X-Forwarded-For": f"203.0.113.{n}, 10.0.0.1"}
+    # The client claims 198.51.100.9; Traefik (one trusted hop) appends the real peer.
+    return {**CSRF, "X-Forwarded-For": f"198.51.100.9, 203.0.113.{n}"}
 
 
 @respx.mock
@@ -173,3 +175,18 @@ def test_costs(make_api: Factory) -> None:
     assert body["live"]["faultline_db_bytes"] > 0
     assert body["live"]["prometheus_tsdb_bytes"] is None  # unreachable is reported, not guessed
     assert any(t["service"] == "Oracle Cloud Always Free" for t in body["free_tiers"])
+
+
+def test_client_ip_ignores_client_written_forwarded_entries() -> None:
+    from starlette.requests import Request
+
+    from faultline_api.routes.demo import client_ip
+
+    def req(xff: str | None) -> Request:
+        headers = [(b"x-forwarded-for", xff.encode())] if xff is not None else []
+        return Request({"type": "http", "headers": headers, "client": ("10.42.0.7", 1234)})
+
+    assert client_ip(req("1.1.1.1"), 0) == "10.42.0.7"  # no proxy trusted: socket peer
+    assert client_ip(req("1.1.1.1, 203.0.113.5"), 1) == "203.0.113.5"
+    assert client_ip(req("1.1.1.1, 203.0.113.5, 10.0.0.2"), 2) == "203.0.113.5"
+    assert client_ip(req(None), 1) == "10.42.0.7"  # header missing: fall back to the peer

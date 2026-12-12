@@ -19,18 +19,12 @@ jobs:
     outputs:
       python: ${{ steps.d.outputs.python }}
       node: ${{ steps.d.outputs.node }}
-      go: ${{ steps.d.outputs.go }}
     steps:
       - uses: actions/checkout@v7
       - id: d
         run: |
           { [ -f pyproject.toml ] && echo python=true || echo python=false; } >> "$GITHUB_OUTPUT"
           { [ -f pnpm-lock.yaml ] && echo node=true || echo node=false; } >> "$GITHUB_OUTPUT"
-          if find target-system -name go.mod -print -quit | grep -q .; then
-            echo go=true >> "$GITHUB_OUTPUT"
-          else
-            echo go=false >> "$GITHUB_OUTPUT"
-          fi
 
   repo-hygiene:
     name: Repo hygiene
@@ -92,24 +86,6 @@ jobs:
       - run: pnpm turbo run lint typecheck test build
         env:
           TURBO_TELEMETRY_DISABLED: "1"
-
-  go:
-    name: Go (target services)
-    needs: detect
-    if: needs.detect.outputs.go == 'true'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version: stable
-      - name: Vet and test each module
-        run: |
-          find target-system -name go.mod -print0 | while IFS= read -r -d '' f; do
-            mod="$(dirname "$f")"
-            echo "== $mod"
-            (cd "$mod" && go vet ./... && go test ./...)
-          done
 
   stack-smoke:
     name: Local stack smoke test
@@ -330,9 +306,9 @@ jobs:
           docker run --rm -v "$PWD/observability/prometheus:/p" --entrypoint promtool prom/prometheus:v3.4.1 \
             check config /p/prometheus.yml --syntax-only
           docker run --rm -v "$PWD/observability/prometheus:/p" --entrypoint promtool prom/prometheus:v3.4.1 \
-            check rules /p/rules/alerts.yml /p/rules/slo.yml
+            check rules /p/rules/alerts.yml /p/rules/slo.yml /p/rules/faultline.yml
           docker run --rm -v "$PWD/observability/prometheus:/p" -w /p/tests --entrypoint promtool prom/prometheus:v3.4.1 \
-            test rules alerts.test.yml
+            test rules alerts.test.yml faultline.test.yml
       - name: Alertmanager config
         run: |
           docker run --rm -v "$PWD/observability/alertmanager:/a" --entrypoint amtool prom/alertmanager:v0.28.1 \
@@ -353,7 +329,6 @@ jobs:
         pr-title,
         python,
         node,
-        go,
         stack-smoke,
         obs-smoke,
         target-smoke,

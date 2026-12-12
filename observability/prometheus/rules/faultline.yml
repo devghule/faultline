@@ -1,0 +1,30 @@
+# Faultline watching itself (ADR 0016). Gauges come from the API's /metrics, read from its own
+# Postgres. Every rule carries component=faultline, which Alertmanager routes away from
+# Faultline's webhook so Faultline never investigates itself.
+groups:
+  - name: faultline-self
+    rules:
+      - alert: FaultlineWorkerDown
+        expr: faultline_worker_up == 0
+        for: 2m
+        labels: { severity: page, component: faultline }
+        annotations:
+          summary: "No Faultline job worker heartbeat for 2m: alerts are not being grouped"
+      - alert: FaultlineMetricsMissing
+        expr: up{job="faultline"} == 0
+        for: 5m
+        labels: { severity: page, component: faultline }
+        annotations:
+          summary: "Prometheus cannot scrape the Faultline API"
+      - alert: FaultlineQueueBacklog
+        expr: faultline_job_oldest_wait_seconds{queue="ingest"} > 120
+        for: 3m
+        labels: { severity: page, component: faultline }
+        annotations:
+          summary: "Faultline ingest jobs have waited {{ $value | humanizeDuration }}: grouping is behind"
+      - alert: FaultlineInvestigationStuck
+        expr: faultline_investigation_oldest_open_seconds > 600
+        for: 5m
+        labels: { severity: warning, component: faultline }
+        annotations:
+          summary: "A Faultline investigation has been open for {{ $value | humanizeDuration }}"
