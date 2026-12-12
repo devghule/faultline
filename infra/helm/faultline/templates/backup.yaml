@@ -33,6 +33,13 @@ spec:
                 - -c
                 - |
                   set -eu
+                  # A new pod can be refused for a few seconds until the NetworkPolicy
+                  # controller admits its IP, and the DB may be restarting: wait up to 2 min.
+                  for i in $(seq 1 24); do
+                    pg_isready -q -h faultline-db -U faultline -d faultline && break
+                    [ "$i" = 24 ] && { echo "faultline-db not reachable after 2 min" >&2; exit 1; }
+                    sleep 5
+                  done
                   f="/dump/faultline-$(date -u +%Y%m%dT%H%M%SZ).dump"
                   PGPASSWORD="$DB_PASSWORD" pg_dump -h faultline-db -U faultline -d faultline -Fc -f "$f"
                   ls -l /dump

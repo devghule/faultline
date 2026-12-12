@@ -54,6 +54,7 @@ async def test_prune_trims_old_evidence_and_cache_but_keeps_rows(session: AsyncS
         ]
     )
     await session.commit()
+    old_id, recent_id = old_ev.id, recent_ev.id  # read before expire_all: no lazy load later
 
     pruned = await prune(
         session, NOW, jobs_after=7 * DAY, cache_after=30 * DAY, evidence_after=30 * DAY
@@ -63,8 +64,8 @@ async def test_prune_trims_old_evidence_and_cache_but_keeps_rows(session: AsyncS
     assert pruned.cache_entries == 1
     assert pruned.evidence_trimmed == 1
     session.expire_all()
-    old_data = (await session.get_one(Evidence, old_ev.id)).data
+    old_data = (await session.get_one(Evidence, old_id)).data
     assert old_data == {"summary": {"unit": "ratio"}, "trimmed": True}
-    assert "points" in (await session.get_one(Evidence, recent_ev.id)).data
+    assert "points" in (await session.get_one(Evidence, recent_id)).data
     keys = (await session.scalars(select(LlmCacheEntry.key))).all()
     assert keys == ["b" * 64]
