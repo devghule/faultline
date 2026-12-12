@@ -23,12 +23,12 @@
   "resources" (dict "requests" (dict "cpu" "200m" "memory" "512Mi")))) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "alertmanager" "app" (dict
-  "image" "prom/alertmanager:v0.28.1"
+  "image" "prom/alertmanager:v0.34.2"
   "args" (list "--config.file=/etc/alertmanager/alertmanager.yml" "--storage.path=/alertmanager" "--cluster.listen-address=")
   "ports" (list (dict "name" "http" "port" 9093))
   "probe" (dict "path" "/-/ready" "port" 9093)
   "volumes" (list (dict "name" "config" "configMap" "alertmanager-config" "mountPath" "/etc/alertmanager/alertmanager.yml" "subPath" "alertmanager.yml")
-                  (dict "name" "token" "secret" $secret "mountPath" "/etc/alertmanager/secrets/faultline-webhook-token" "subPath" "faultline-webhook-token")))) }}
+                  (dict "name" "secrets" "secret" $secret "mountPath" "/etc/alertmanager/secrets")))) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "loki" "app" (dict
   "image" "grafana/loki:3.5.1"

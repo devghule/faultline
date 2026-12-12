@@ -8,13 +8,18 @@ kubeStateMetrics:
   namespaces: [target]
 
 # Secret with GF_SECURITY_ADMIN_USER, GF_SECURITY_ADMIN_PASSWORD and
-# faultline-webhook-token (SOPS-provided). createSecret is for local clusters and CI.
+# faultline-webhook-token, telegram-bot-token, telegram-chat-id and healthchecks-ping-url
+# (SOPS-provided; Alertmanager mounts every key as a file). createSecret is for local clusters
+# and CI.
 secretName: observability-secrets
 createSecret: false
 devSecrets:
   GF_SECURITY_ADMIN_USER: admin
   GF_SECURITY_ADMIN_PASSWORD: admin
   faultline-webhook-token: local-dev-webhook-token
+  telegram-bot-token: unset
+  telegram-chat-id: "1"
+  healthchecks-ping-url: http://localhost:9/unset
 
 retention: 7d
 storage:
@@ -28,3 +33,7 @@ ingress:
   host: grafana.example.duckdns.org
   clusterIssuer: letsencrypt
   className: traefik
+
+# PriorityClass (infra/argocd/cluster/priority-classes.yaml) so these pods outrank the target
+# system under memory pressure. Empty on clusters without it.
+priorityClassName: ""

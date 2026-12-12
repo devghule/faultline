@@ -15,6 +15,7 @@ from faultline_api import jobs
 from faultline_api.investigation import (
     create_investigation,
     embedding_text,
+    fail_stale_investigations,
     find_similar,
     render_evidence,
     run_investigation,
@@ -192,6 +193,37 @@ async def test_run_without_providers_fails_cleanly(
         result = await run_investigation(Settings(), sessions, inv.id, GRAPH, http, providers=[])
     assert result.status == "failed"
     assert "no provider configured" in (result.error or "")
+
+
+async def test_stale_runs_are_failed_and_unblock_new_runs(
+    session: AsyncSession,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A worker killed mid-run leaves the row "running"; the sweeper frees it (ADR 0015)."""
+    inc, _ = await seed(session)
+    async with session.begin():
+        stuck = await create_investigation(session, inc.id, "opened", None)
+        stuck.status = "running"
+        stuck.started_at = NOW - timedelta(minutes=30)
+    async with sessions() as s, s.begin():
+        assert await fail_stale_investigations(s, NOW, timedelta(minutes=15)) == [stuck.id]
+    async with sessions() as s:
+        row = await s.get_one(Investigation, stuck.id)
+        assert row.status == "failed"
+        assert row.error is not None
+        assert row.error.startswith("stale: still running")
+    # A fresh run is no longer blocked.
+    monkeypatch.setattr(jobs, "get_sessionmaker", lambda: sessions)
+
+    async def fake_defer(investigation_id: str) -> None:
+        return None
+
+    monkeypatch.setattr(jobs.investigate_task, "defer_async", fake_defer)
+    assert await jobs.request_investigation(inc.id, "manual") is not None
+    # A recent run is left alone.
+    async with sessions() as s, s.begin():
+        assert await fail_stale_investigations(s, NOW, timedelta(minutes=15)) == []
 
 
 async def test_request_investigation_is_debounced(

@@ -23,6 +23,7 @@ Any decision that is hard to reverse gets an ADR in `docs/adr/` (copy `0000-temp
 
 ## Definition of done
 - Tests for the change (unit, plus integration if it touches I/O)
-- Telemetry added (logs/metrics/traces) for new code paths
+- Telemetry for new code paths: target services via OTel (service-kit); Faultline via a log line,
+  a `/metrics` gauge or a span for each new failure mode
 - Docs/runbook updated if behaviour changed
 - No secrets, no new `TODO` without an issue link

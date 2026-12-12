@@ -1,0 +1,55 @@
+# Faultline watching itself (ADR 0016). Gauges come from the API's /metrics, read from its own
+# Postgres. Every rule carries component=faultline, which Alertmanager routes away from
+# Faultline's webhook so Faultline never investigates itself.
+groups:
+  - name: faultline-self
+    rules:
+      # Always firing. Alertmanager forwards it to healthchecks.io every minute; silence
+      # there means the alerting path itself is broken.
+      - alert: Watchdog
+        expr: vector(1)
+        labels: { severity: none, component: faultline }
+        annotations:
+          summary: "Alerting pipeline heartbeat (always firing by design)"
+      - alert: FaultlineWebhookFailing
+        expr: sum(rate(alertmanager_notifications_failed_total{integration="webhook"}[5m])) > 0
+        for: 5m
+        labels: { severity: page, component: faultline }
+        annotations:
+          summary: "Alertmanager cannot deliver alerts to Faultline's webhook"
+      - alert: FaultlineDatabaseFilling
+        expr: faultline_db_size_bytes / faultline_db_volume_bytes > 0.8
+        for: 15m
+        labels: { severity: warning, component: faultline }
+        annotations:
+          summary: "Faultline's database uses {{ $value | humanizePercentage }} of its volume"
+      - alert: FaultlineLLMBudgetNearlySpent
+        expr: faultline_llm_tokens_today / faultline_llm_tokens_daily_limit > 0.8
+        for: 5m
+        labels: { severity: warning, component: faultline }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of today's LLM token budget is used"
+      - alert: FaultlineWorkerDown
+        expr: faultline_worker_up == 0
+        for: 2m
+        labels: { severity: page, component: faultline }
+        annotations:
+          summary: "No Faultline job worker heartbeat for 2m: alerts are not being grouped"
+      - alert: FaultlineMetricsMissing
+        expr: up{job="faultline"} == 0
+        for: 5m
+        labels: { severity: page, component: faultline }
+        annotations:
+          summary: "Prometheus cannot scrape the Faultline API"
+      - alert: FaultlineQueueBacklog
+        expr: faultline_job_oldest_wait_seconds{queue="ingest"} > 120
+        for: 3m
+        labels: { severity: page, component: faultline }
+        annotations:
+          summary: "Faultline ingest jobs have waited {{ $value | humanizeDuration }}: grouping is behind"
+      - alert: FaultlineInvestigationStuck
+        expr: faultline_investigation_oldest_open_seconds > 600
+        for: 5m
+        labels: { severity: warning, component: faultline }
+        annotations:
+          summary: "A Faultline investigation has been open for {{ $value | humanizeDuration }}"

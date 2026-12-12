@@ -1,0 +1,61 @@
+# promtool test rules observability/prometheus/tests/faultline.test.yml
+rule_files:
+  - ../rules/faultline.yml
+
+evaluation_interval: 30s
+
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'faultline_worker_up{job="faultline"}'
+        values: "1x4 0x10"
+      - series: 'faultline_job_oldest_wait_seconds{job="faultline",queue="ingest"}'
+        values: "5x4 300x10"
+      - series: 'faultline_investigation_oldest_open_seconds{job="faultline"}'
+        values: "0x20"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: FaultlineWorkerDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: FaultlineWorkerDown
+        exp_alerts:
+          - exp_labels: { severity: page, component: faultline, job: faultline }
+            exp_annotations:
+              summary: "No Faultline job worker heartbeat for 2m: alerts are not being grouped"
+      - eval_time: 6m
+        alertname: FaultlineQueueBacklog
+        exp_alerts:
+          - exp_labels: { severity: page, component: faultline, job: faultline, queue: ingest }
+            exp_annotations:
+              summary: "Faultline ingest jobs have waited 5m 0s: grouping is behind"
+      - eval_time: 10m
+        alertname: FaultlineInvestigationStuck
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'faultline_db_size_bytes{job="faultline"}'
+        values: "1800000000x30"
+      - series: 'faultline_db_volume_bytes{job="faultline"}'
+        values: "2147483648x30"
+      - series: 'faultline_llm_tokens_today{job="faultline"}'
+        values: "100000x30"
+      - series: 'faultline_llm_tokens_daily_limit{job="faultline"}'
+        values: "500000x30"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: Watchdog
+        exp_alerts:
+          - exp_labels: { severity: none, component: faultline }
+            exp_annotations:
+              summary: "Alerting pipeline heartbeat (always firing by design)"
+      - eval_time: 20m
+        alertname: FaultlineDatabaseFilling
+        exp_alerts:
+          - exp_labels: { severity: warning, component: faultline, job: faultline }
+            exp_annotations:
+              summary: "Faultline's database uses 83.82% of its volume"
+      - eval_time: 20m
+        alertname: FaultlineLLMBudgetNearlySpent
+        exp_alerts: []

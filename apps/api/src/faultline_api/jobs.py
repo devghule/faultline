@@ -22,13 +22,20 @@ from faultline_api.incidents import (
     resolve_incident,
     ungrouped_firing_alerts,
 )
-from faultline_api.investigation import create_investigation, run_investigation
+from faultline_api.investigation import (
+    create_investigation,
+    fail_stale_investigations,
+    run_investigation,
+)
 from faultline_api.models import Incident, Investigation, InvestigationStatus
+from faultline_api.retention import prune
 from faultline_api.service_graph import ServiceGraphClient
 from faultline_api.settings import get_settings
+from faultline_api.telemetry import setup_tracing
 
 log = logging.getLogger(__name__)
 settings = get_settings()
+setup_tracing()  # this module is the worker's entry point and is imported by the API
 app = App(connector=PsycopgConnector(conninfo=settings.sync_database_url))
 _graph = ServiceGraphClient(settings.prometheus_url)
 
@@ -120,6 +127,36 @@ async def investigate_task(investigation_id: str) -> None:
         result.status,
         len(result.hypotheses),
     )
+
+
+@app.periodic(cron="* * * * *", periodic_id="sweep_stale_investigations")
+@app.task(
+    name="sweep_stale_investigations",
+    queue="ingest",
+    queueing_lock="sweep_stale_investigations",
+)
+async def sweep_stale_investigations(timestamp: int) -> None:
+    """Safety net: runs left queued/running by a killed worker (ADR 0015)."""
+    stale_after = timedelta(seconds=settings.investigation_stale_after_s)
+    async with get_sessionmaker()() as session, session.begin():
+        ids = await fail_stale_investigations(session, datetime.now(UTC), stale_after)
+    for investigation_id in ids:
+        log.warning("investigation %s was stuck; marked failed", investigation_id)
+
+
+@app.periodic(cron="17 3 * * *", periodic_id="retention")
+@app.task(name="retention", queue="ingest", queueing_lock="retention")
+async def retention(timestamp: int) -> None:
+    """Nightly: keep the database from growing without bound."""
+    async with get_sessionmaker()() as session, session.begin():
+        pruned = await prune(
+            session,
+            datetime.now(UTC),
+            jobs_after=timedelta(days=settings.retention_jobs_days),
+            cache_after=timedelta(days=settings.retention_llm_cache_days),
+            evidence_after=timedelta(days=settings.retention_evidence_days),
+        )
+    log.info("retention: %s", pruned)
 
 
 @app.task(name="collect_evidence", queue="evidence", retry=2)

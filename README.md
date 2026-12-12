@@ -124,7 +124,7 @@ apps/            Faultline: api, investigator, web
 target-system/   The system Faultline watches
 chaos-lab/       Fault injection scenarios
 evals/           Benchmark harness, golden incidents, reports
-packages/        Shared schemas and contracts
+packages/        Shared TS packages (service-kit for the target services)
 observability/   Prometheus rules, Grafana dashboards, collector config
 infra/           docker, terraform, helm
 docs/            architecture, adr, runbooks, evals, postmortems

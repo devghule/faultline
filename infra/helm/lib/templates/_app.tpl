@@ -64,6 +64,9 @@ spec:
         checksum/config: {{ toJson $app | sha256sum | trunc 16 }}
     spec:
       enableServiceLinks: false
+      {{- with $root.Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
       {{- with $app.serviceAccount }}
       serviceAccountName: {{ . }}
       {{- end }}
