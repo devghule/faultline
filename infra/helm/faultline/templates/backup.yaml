@@ -1,5 +1,5 @@
 {{- /* Nightly backup of Faultline's database (ADR 0017): pg_dump in an init container, then
-upload to S3-compatible object storage (OCI Object Storage in production, S3Mock in CI) and
+upload to S3-compatible object storage (OCI Object Storage in production, SeaweedFS in CI) and
 delete dumps older than keepDays. Restore: scripts/cluster/db-restore.sh. */}}
 {{- with .Values.backup }}
 {{- if .enabled }}
@@ -61,7 +61,12 @@ spec:
                 - |
                   set -eu
                   s3="aws s3 --endpoint-url $S3_ENDPOINT"
-                  $s3 cp /dump/ "s3://$BUCKET/faultline/" --recursive
+                  # One plain PUT per dump (limit 5 GB): the most compatible upload for
+                  # S3-compatible stores, unlike the streamed transfer of `aws s3 cp`.
+                  for f in /dump/*.dump; do
+                    aws s3api --endpoint-url "$S3_ENDPOINT" put-object --bucket "$BUCKET" \
+                      --key "faultline/$(basename "$f")" --body "$f" >/dev/null
+                  done
                   cutoff=$(date -u -d "-{{ .keepDays }} days" +%Y%m%dT%H%M%SZ)
                   $s3 ls "s3://$BUCKET/faultline/" | awk '{print $4}' | while read -r name; do
                     stamp=${name#faultline-}; stamp=${stamp%.dump}
@@ -75,7 +80,7 @@ spec:
                 - { name: BUCKET, value: {{ .bucket | quote }} }
                 - { name: AWS_DEFAULT_REGION, value: {{ .region | quote }} }
                 # aws-cli >= 2.23 sends checksummed chunked uploads by default, which
-                # S3-compatible stores (OCI Object Storage, S3Mock) reject: only when required.
+                # S3-compatible stores (OCI Object Storage, test stand-ins) reject: only when required.
                 - { name: AWS_REQUEST_CHECKSUM_CALCULATION, value: when_required }
                 - { name: AWS_RESPONSE_CHECKSUM_VALIDATION, value: when_required }
               envFrom:
