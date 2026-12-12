@@ -30,9 +30,11 @@ from faultline_api.investigation import (
 from faultline_api.models import Incident, Investigation, InvestigationStatus
 from faultline_api.service_graph import ServiceGraphClient
 from faultline_api.settings import get_settings
+from faultline_api.telemetry import setup_tracing
 
 log = logging.getLogger(__name__)
 settings = get_settings()
+setup_tracing()  # this module is the worker's entry point and is imported by the API
 app = App(connector=PsycopgConnector(conninfo=settings.sync_database_url))
 _graph = ServiceGraphClient(settings.prometheus_url)
 

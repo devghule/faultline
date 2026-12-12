@@ -23,6 +23,7 @@
   "DEMO_SERVICE_URL_TEMPLATE" "http://{service}.target.svc.cluster.local:{port}"
   "DEMO_TOXIPROXY_URL" "http://toxiproxy.target.svc.cluster.local:8474"
   "TRUSTED_PROXY_HOPS" "1"
+  "OTEL_EXPORTER_OTLP_ENDPOINT" "http://otel-collector:4317"
   "ALLOW_INSECURE_DEFAULTS" (toString .Values.createSecret) -}}
 {{- $waitForMigrations := list (dict
   "name" "wait-for-migrations"
@@ -45,7 +46,7 @@
 {{ include "lib.app" (dict "root" $ "name" "faultline-api" "app" (dict
   "image" $img
   "ports" (list (dict "name" "http" "port" 8000))
-  "env" $env
+  "env" (merge (dict "OTEL_SERVICE_NAME" "faultline-api") $env)
   "secretEnv" (list $secret)
   "initContainers" $waitForMigrations
   "probe" (dict "path" "/healthz" "port" 8000)
@@ -53,10 +54,11 @@
 ---
 {{ include "lib.app" (dict "root" $ "name" "faultline-worker" "app" (dict
   "image" $img
-  "command" (list "procrastinate" "--app=faultline_api.jobs.app" "worker")
-  "env" $env
+  "command" (list "procrastinate" "--app=faultline_api.jobs.app" "worker" "--concurrency=4")
+  "env" (merge (dict "OTEL_SERVICE_NAME" "faultline-worker") $env)
   "secretEnv" (list $secret)
   "initContainers" $waitForMigrations
+  "probe" (dict "exec" (list "python" "-m" "faultline_api.worker_probe") "initialDelay" 60)
   "resources" (dict "requests" (dict "cpu" "100m" "memory" "256Mi")))) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "faultline-web" "app" (dict

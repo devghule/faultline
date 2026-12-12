@@ -34,6 +34,8 @@ services:
       dockerfile: apps/api/Dockerfile
     environment: &faultline-env
       APP_ENV: development
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_SERVICE_NAME: faultline-api
       LOG_LEVEL: ${LOG_LEVEL:-info}
       FAULTLINE_DATABASE_URL: postgresql+psycopg://${FAULTLINE_DB_USER:-faultline}:${FAULTLINE_DB_PASSWORD:-faultline}@faultline-db:5432/${FAULTLINE_DB_NAME:-faultline}
       PROMETHEUS_URL: http://prometheus:9090
@@ -83,14 +85,21 @@ services:
   # Procrastinate worker: grouping, evidence and auto-resolve jobs.
   faultline-worker:
     build: *api-build
-    environment: *faultline-env
-    command: ["procrastinate", "--app=faultline_api.jobs.app", "worker"]
+    # Concurrency 4: a minutes-long investigation must not hold up alert grouping.
+    command: ["procrastinate", "--app=faultline_api.jobs.app", "worker", "--concurrency=4"]
+    environment:
+      <<: *faultline-env
+      OTEL_SERVICE_NAME: faultline-worker
     networks: [default, faultline-net]
     depends_on:
       faultline-migrate:
         condition: service_completed_successfully
     healthcheck:
-      disable: true
+      test: ["CMD", "python", "-m", "faultline_api.worker_probe"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
     restart: unless-stopped
 
 volumes:

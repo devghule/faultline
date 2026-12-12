@@ -1,12 +1,19 @@
-# Alert routing: every alert goes to Faultline's webhook (ADR 0007), resolved ones included.
+# Alert routing: every alert goes to Faultline's webhook (ADR 0007), resolved ones included,
+# except Faultline's own alerts (ADR 0016), which must never trigger an investigation of itself.
 route:
   receiver: faultline
   group_by: [alertname, job, slo, queue]
   group_wait: 10s
   group_interval: 30s
   repeat_interval: 1h
+  routes:
+    - matchers: ['component="faultline"']
+      # No notifier yet (no free paging service chosen): visible in the Alertmanager and
+      # Grafana UIs. Add a webhook/email here when Faultline runs for real.
+      receiver: faultline-self
 
 receivers:
+  - name: faultline-self
   - name: faultline
     webhook_configs:
       - url: http://faultline-api:8000/webhooks/alertmanager

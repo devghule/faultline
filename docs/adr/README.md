@@ -20,5 +20,5 @@ Status `proposed` = agreed direction, not built yet.
 | [0013](0013-enqueue-after-commit.md) | Enqueue after commit + sweep | easy | a non-idempotent job type appears |
 | [0014](0014-stateless-sessions.md) | Stateless signed-cookie sessions | moderate | multiple teams/roles; per-session revocation |
 | [0015](0015-investigation-run-lifecycle.md) | Runs always reach a terminal state | easy | runs exceed the timeout legitimately |
-| [0016](0016-faultline-self-observability.md) | Faultline monitors itself (proposed) | easy | multiple monitored systems |
+| [0016](0016-faultline-self-observability.md) | Faultline monitors itself | easy | multiple monitored systems |
 | [0017](0017-database-durability.md) | Backups for Faultline's Postgres (proposed) | hard | daily users depend on history |

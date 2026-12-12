@@ -1,0 +1,34 @@
+# promtool test rules observability/prometheus/tests/faultline.test.yml
+rule_files:
+  - ../rules/faultline.yml
+
+evaluation_interval: 30s
+
+tests:
+  - interval: 30s
+    input_series:
+      - series: 'faultline_worker_up{job="faultline"}'
+        values: "1x4 0x10"
+      - series: 'faultline_job_oldest_wait_seconds{job="faultline",queue="ingest"}'
+        values: "5x4 300x10"
+      - series: 'faultline_investigation_oldest_open_seconds{job="faultline"}'
+        values: "0x20"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: FaultlineWorkerDown
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: FaultlineWorkerDown
+        exp_alerts:
+          - exp_labels: { severity: page, component: faultline, job: faultline }
+            exp_annotations:
+              summary: "No Faultline job worker heartbeat for 2m: alerts are not being grouped"
+      - eval_time: 6m
+        alertname: FaultlineQueueBacklog
+        exp_alerts:
+          - exp_labels: { severity: page, component: faultline, job: faultline, queue: ingest }
+            exp_annotations:
+              summary: "Faultline ingest jobs have waited 5m 0s: grouping is behind"
+      - eval_time: 10m
+        alertname: FaultlineInvestigationStuck
+        exp_alerts: []

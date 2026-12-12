@@ -1,6 +1,6 @@
 # ADR 0016: Faultline monitors itself, outside its own alert path
 
-- **Status:** proposed
+- **Status:** accepted (first slice built; see Consequences)
 - **Date:** 2026-12-12
 - **Reversibility:** easy
 
@@ -32,6 +32,15 @@ the observability stack it reads; the external heartbeat covers the case where t
 ## Consequences
 - Faultline's own alerts must NOT route to Faultline's webhook (it would investigate itself);
   route them to a separate receiver.
+
+- Built first (December 2026): `/metrics` gauges read from Postgres (worker heartbeat, ready
+  jobs and oldest wait per queue, oldest open investigation, outcomes in the last hour), rules in
+  `observability/prometheus/rules/faultline.yml` with promtool tests, an Alertmanager route that
+  sends `component="faultline"` to a receiver with no notifier yet, the OTel SDK exporting traces
+  when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, a worker liveness probe on its heartbeat, and worker
+  concurrency 4.
+- Still open: JSON logs with trace ids, auto-instrumentation, LLM budget alert, external
+  dead-man's switch.
 
 ## Revisit when
 - Faultline monitors more than one system/team; then its own monitoring deserves its own stack.
