@@ -37,17 +37,18 @@ helm install observability infra/helm/observability -n observability --create-na
   --set priorityClassName=faultline-critical
 helm install target infra/helm/target-system -n target --create-namespace \
   --set createSecret=true --set image.tag="$TAG"
-# MinIO stands in for OCI Object Storage so the backup CronJob and restore can be exercised.
+# S3Mock stands in for OCI Object Storage so the backup CronJob and restore can be exercised
+# (MinIO's images are no longer on Docker Hub). It accepts any credentials.
 kubectl create namespace faultline
 kubectl -n faultline create secret generic faultline-backup-s3 \
-  --from-literal=AWS_ACCESS_KEY_ID=minioadmin --from-literal=AWS_SECRET_ACCESS_KEY=minioadmin
-kubectl -n faultline run minio --image=minio/minio:RELEASE.2025-04-22T22-12-26Z --port=9000 \
-  --env=MINIO_ROOT_USER=minioadmin --env=MINIO_ROOT_PASSWORD=minioadmin -- server /data
-kubectl -n faultline expose pod minio --port=9000
+  --from-literal=AWS_ACCESS_KEY_ID=test --from-literal=AWS_SECRET_ACCESS_KEY=test
+kubectl -n faultline run s3 --image=adobe/s3mock:5.2.3 --port=9090 \
+  --env=COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS=faultline-db-backups
+kubectl -n faultline expose pod s3 --port=9090
 helm install faultline infra/helm/faultline -n faultline \
   --set createSecret=true --set image.tag="$TAG" --set auth.mode=disabled \
   --set priorityClassName=faultline-critical \
-  --set backup.enabled=true --set backup.endpoint=http://minio:9000 --set backup.region=us-east-1
+  --set backup.enabled=true --set backup.endpoint=http://s3:9090 --set backup.region=us-east-1
 
 echo "--- wait for workloads"
 for ns in observability target faultline; do
@@ -101,10 +102,7 @@ if [ "${CHAOS_MESH:-0}" = 1 ]; then
   [ "$firing" -gt 0 ] && echo "PodRestarting fired for payment-service (service label for Faultline)"
 fi
 echo "--- backup and restore drill (ADR 0017)"
-kubectl -n faultline wait --for=condition=ready pod/minio --timeout=120s
-kubectl -n faultline run mb --rm -i --restart=Never --image=amazon/aws-cli:2.27.0 \
-  --env=AWS_ACCESS_KEY_ID=minioadmin --env=AWS_SECRET_ACCESS_KEY=minioadmin --env=AWS_DEFAULT_REGION=us-east-1 \
-  -- --endpoint-url http://minio:9000 s3 mb s3://faultline-db-backups
+kubectl -n faultline wait --for=condition=ready pod/s3 --timeout=180s
 kubectl -n faultline create job backup-now --from=cronjob/faultline-db-backup
 kubectl -n faultline wait --for=condition=complete job/backup-now --timeout=300s
 bash scripts/cluster/db-restore.sh | tee /tmp/restore.txt
