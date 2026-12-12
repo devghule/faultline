@@ -28,6 +28,7 @@ from faultline_api.investigation import (
     run_investigation,
 )
 from faultline_api.models import Incident, Investigation, InvestigationStatus
+from faultline_api.retention import prune
 from faultline_api.service_graph import ServiceGraphClient
 from faultline_api.settings import get_settings
 from faultline_api.telemetry import setup_tracing
@@ -141,6 +142,21 @@ async def sweep_stale_investigations(timestamp: int) -> None:
         ids = await fail_stale_investigations(session, datetime.now(UTC), stale_after)
     for investigation_id in ids:
         log.warning("investigation %s was stuck; marked failed", investigation_id)
+
+
+@app.periodic(cron="17 3 * * *", periodic_id="retention")
+@app.task(name="retention", queue="ingest", queueing_lock="retention")
+async def retention(timestamp: int) -> None:
+    """Nightly: keep the database from growing without bound."""
+    async with get_sessionmaker()() as session, session.begin():
+        pruned = await prune(
+            session,
+            datetime.now(UTC),
+            jobs_after=timedelta(days=settings.retention_jobs_days),
+            cache_after=timedelta(days=settings.retention_llm_cache_days),
+            evidence_after=timedelta(days=settings.retention_evidence_days),
+        )
+    log.info("retention: %s", pruned)
 
 
 @app.task(name="collect_evidence", queue="evidence", retry=2)

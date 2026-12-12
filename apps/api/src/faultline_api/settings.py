@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     evidence_lookback_s: int = Field(default=900, ge=60)
     # A run queued or running longer than this is marked failed by the sweeper (ADR 0015).
     investigation_stale_after_s: int = Field(default=900, ge=60)
+    # Nightly retention: finished queue jobs, LLM cache, raw evidence of long-resolved incidents.
+    retention_jobs_days: int = Field(default=7, ge=1)
+    retention_llm_cache_days: int = Field(default=30, ge=1)
+    retention_evidence_days: int = Field(default=30, ge=1)
 
     # Auth (ADR 0007).
     faultline_auth_mode: Literal["github", "disabled"] = "github"
