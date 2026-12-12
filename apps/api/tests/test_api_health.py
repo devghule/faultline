@@ -53,3 +53,7 @@ def test_live_events_are_capped(make_api: Callable[..., TestClient]) -> None:
         assert api.get("/api/events").status_code == 503
     finally:
         events.broadcaster._subscribers.clear()
+
+
+def test_readyz_checks_the_database(make_api: Callable[..., TestClient]) -> None:
+    assert make_api().get("/readyz").text == "ready"

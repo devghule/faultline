@@ -1,4 +1,4 @@
-{{- $img := printf "%s/faultline-api:%s" .Values.image.registry .Values.image.tag -}}
+{{- $img := include "lib.image" (dict "root" $ "name" "faultline-api") -}}
 {{- $secret := .Values.secretName -}}
 {{- $env := dict
   "APP_ENV" "production"
@@ -50,7 +50,7 @@
   "env" (merge (dict "OTEL_SERVICE_NAME" "faultline-api") $env)
   "secretEnv" (list $secret)
   "initContainers" $waitForMigrations
-  "probe" (dict "path" "/healthz" "port" 8000)
+  "probe" (dict "path" "/healthz" "readyPath" "/readyz" "port" 8000)
   "resources" (dict "requests" (dict "cpu" "100m" "memory" "256Mi")))) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "faultline-worker" "app" (dict
@@ -60,10 +60,11 @@
   "secretEnv" (list $secret)
   "initContainers" $waitForMigrations
   "probe" (dict "exec" (list "python" "-m" "faultline_api.worker_probe") "initialDelay" 60)
+  "terminationGracePeriodSeconds" 300
   "resources" (dict "requests" (dict "cpu" "100m" "memory" "256Mi")))) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "faultline-web" "app" (dict
-  "image" (printf "%s/faultline-web:%s" .Values.image.registry .Values.image.tag)
+  "image" (include "lib.image" (dict "root" $ "name" "faultline-web"))
   "ports" (list (dict "name" "http" "port" 8080))
   "probe" (dict "path" "/" "port" 8080 "initialDelay" 5))) }}
 ---

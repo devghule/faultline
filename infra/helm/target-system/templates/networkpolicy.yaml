@@ -1,0 +1,21 @@
+{{- /* The target services (and their /chaos/faults hooks, which share the service port) accept
+traffic only from the namespaces that legitimately call them: the target itself, Faultline
+(public demo), the Chaos Lab, observability (scrapes) and Chaos Mesh. The X-Chaos-Token check
+stays as the second layer. Kubelet probes are not affected by NetworkPolicies. */}}
+{{- if .Values.networkPolicies.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: target-ingress
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+        {{- range .Values.networkPolicies.allowFromNamespaces }}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ . }}
+        {{- end }}
+{{- end }}

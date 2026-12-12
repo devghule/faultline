@@ -1,0 +1,95 @@
+{{- /* Nightly backup of Faultline's database (ADR 0017): pg_dump in an init container, then
+upload to S3-compatible object storage (OCI Object Storage in production, SeaweedFS in CI) and
+delete dumps older than keepDays. Restore: scripts/cluster/db-restore.sh. */}}
+{{- with .Values.backup }}
+{{- if .enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: faultline-db-backup
+spec:
+  schedule: {{ .schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          {{- with $.Values.priorityClassName }}
+          priorityClassName: {{ . }}
+          {{- end }}
+          volumes:
+            - name: dump
+              emptyDir: {}
+          initContainers:
+            - name: dump
+              image: {{ .postgresImage }}
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  # A new pod can be refused for a few seconds until the NetworkPolicy
+                  # controller admits its IP, and the DB may be restarting: wait up to 2 min.
+                  for i in $(seq 1 24); do
+                    pg_isready -q -h faultline-db -U faultline -d faultline && break
+                    [ "$i" = 24 ] && { echo "faultline-db not reachable after 2 min" >&2; exit 1; }
+                    sleep 5
+                  done
+                  f="/dump/faultline-$(date -u +%Y%m%dT%H%M%SZ).dump"
+                  PGPASSWORD="$DB_PASSWORD" pg_dump -h faultline-db -U faultline -d faultline -Fc -f "$f"
+                  ls -l /dump
+              env:
+                - name: DB_PASSWORD
+                  valueFrom:
+                    secretKeyRef: { name: {{ $.Values.secretName }}, key: DB_PASSWORD }
+              volumeMounts:
+                - { name: dump, mountPath: /dump }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { memory: 256Mi }
+          containers:
+            - name: upload
+              image: {{ .awsCliImage }}
+              command:
+                - sh
+                - -c
+                - |
+                  set -eu
+                  s3="aws s3 --endpoint-url $S3_ENDPOINT"
+                  # One plain PUT per dump (limit 5 GB): the most compatible upload for
+                  # S3-compatible stores, unlike the streamed transfer of `aws s3 cp`.
+                  for f in /dump/*.dump; do
+                    aws s3api --endpoint-url "$S3_ENDPOINT" put-object --bucket "$BUCKET" \
+                      --key "faultline/$(basename "$f")" --body "$f" >/dev/null
+                  done
+                  cutoff=$(date -u -d "-{{ .keepDays }} days" +%Y%m%dT%H%M%SZ)
+                  $s3 ls "s3://$BUCKET/faultline/" | awk '{print $4}' | while read -r name; do
+                    stamp=${name#faultline-}; stamp=${stamp%.dump}
+                    if [ -n "$stamp" ] && [ "$stamp" \< "$cutoff" ]; then
+                      $s3 rm "s3://$BUCKET/faultline/$name"
+                    fi
+                  done
+                  echo "backup uploaded; kept the last {{ .keepDays }} days"
+              env:
+                - { name: S3_ENDPOINT, value: {{ .endpoint | quote }} }
+                - { name: BUCKET, value: {{ .bucket | quote }} }
+                - { name: AWS_DEFAULT_REGION, value: {{ .region | quote }} }
+                # aws-cli >= 2.23 sends checksummed chunked uploads by default, which
+                # S3-compatible stores (OCI Object Storage, test stand-ins) reject: only when required.
+                - { name: AWS_REQUEST_CHECKSUM_CALCULATION, value: when_required }
+                - { name: AWS_RESPONSE_CHECKSUM_VALIDATION, value: when_required }
+              envFrom:
+                - secretRef:
+                    name: {{ .secretName }}
+              volumeMounts:
+                - { name: dump, mountPath: /dump }
+              resources:
+                requests: { cpu: 50m, memory: 64Mi }
+                limits: { memory: 256Mi }
+{{- end }}
+{{- end }}

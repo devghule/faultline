@@ -5,9 +5,16 @@ and a ClusterIP Service for its ports.
   include "lib.app" (dict "root" $ "name" "order-service" "app" $values)
 
 app fields: image, command, args, ports [{name, port}], env {K: V}, secretEnv [secret names],
-probe {path, port} or {exec}, initContainers [raw], volumes [{name, configMap|secret, mountPath, subPath?}],
-serviceAccount, storage {size, mountPath}, rollout {analysisTemplate, version, pause}, resources, replicas, podLabels, securityContext, serviceAliases.
+probe {path, port, readyPath?} or {exec}, initContainers [raw], volumes [{name, configMap|secret, mountPath, subPath?}],
+serviceAccount, terminationGracePeriodSeconds, storage {size, mountPath}, rollout {analysisTemplate, version, pause}, resources, replicas, podLabels, securityContext, serviceAliases.
 */}}
+{{- /* lib.image (dict "root" $ "name" "faultline-api"): registry/name:tag, plus @digest when the
+deploy workflow recorded one in image.digests (tags can be re-pushed, digests cannot). */}}
+{{- define "lib.image" -}}
+{{ .root.Values.image.registry }}/{{ .name }}:{{ .root.Values.image.tag }}
+{{- with (index (.root.Values.image.digests | default dict) .name) }}@{{ . }}{{ end }}
+{{- end }}
+
 {{- define "lib.labels" -}}
 app.kubernetes.io/name: {{ .name }}
 app.kubernetes.io/part-of: {{ .root.Chart.Name }}
@@ -64,6 +71,9 @@ spec:
         checksum/config: {{ toJson $app | sha256sum | trunc 16 }}
     spec:
       enableServiceLinks: false
+      {{- with $app.terminationGracePeriodSeconds }}
+      terminationGracePeriodSeconds: {{ . }}
+      {{- end }}
       {{- with $root.Values.priorityClassName }}
       priorityClassName: {{ . }}
       {{- end }}
@@ -116,7 +126,7 @@ spec:
               command: {{- toYaml .exec | nindent 16 }}
             {{- else }}
             httpGet:
-              path: {{ .path }}
+              path: {{ .readyPath | default .path }}
               port: {{ .port }}
             {{- end }}
             periodSeconds: 5

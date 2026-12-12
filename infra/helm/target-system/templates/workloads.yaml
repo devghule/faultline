@@ -51,7 +51,7 @@
   "volumes" (list (dict "name" "config" "configMap" "toxiproxy-config" "mountPath" "/config")))) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "payment-gateway-mock" "app" (dict
-  "image" (printf "%s/faultline-payment-gateway-mock:%s" $img.registry $img.tag)
+  "image" (include "lib.image" (dict "root" $ "name" "faultline-payment-gateway-mock"))
   "ports" (list (dict "name" "http" "port" 8085))
   "env" (dict "PORT" 8085 "OTEL_SDK_DISABLED" "true" "CHAOS_ENABLED" (toString .Values.chaos.enabled)
               "LOG_LEVEL" "warn" "GATEWAY_LATENCY_MS" .Values.gateway.latencyMs "GATEWAY_DECLINE_RATE" .Values.gateway.declineRate)
@@ -60,7 +60,7 @@
   "resources" $node)) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "payment-service" "app" (dict
-  "image" (printf "%s/faultline-payment-service:%s" $img.registry $img.tag)
+  "image" (include "lib.image" (dict "root" $ "name" "faultline-payment-service"))
   "ports" (list (dict "name" "http" "port" 8082))
   "env" (merge (dict "PORT" 8082 "SERVICE_VERSION" (index .Values.versions "payment-service")
                      "RELEASE_DEFECT_RATE" (index .Values.defectRates "payment-service")
@@ -72,7 +72,7 @@
   "resources" $node)) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "inventory-service" "app" (dict
-  "image" (printf "%s/faultline-inventory-service:%s" $img.registry $img.tag)
+  "image" (include "lib.image" (dict "root" $ "name" "faultline-inventory-service"))
   "ports" (list (dict "name" "http" "port" 8083))
   "env" (merge (dict "PORT" 8083 "SERVICE_VERSION" (index .Values.versions "inventory-service")
                      "RELEASE_DEFECT_RATE" (index .Values.defectRates "inventory-service")
@@ -84,7 +84,7 @@
   "resources" $node)) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "order-service" "app" (dict
-  "image" (printf "%s/faultline-order-service:%s" $img.registry $img.tag)
+  "image" (include "lib.image" (dict "root" $ "name" "faultline-order-service"))
   "ports" (list (dict "name" "http" "port" 8081))
   "env" (merge (dict "PORT" 8081 "SERVICE_VERSION" (index .Values.versions "order-service")
                      "RELEASE_DEFECT_RATE" (index .Values.defectRates "order-service")
@@ -97,7 +97,7 @@
   "resources" $node)) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "notification-worker" "app" (dict
-  "image" (printf "%s/faultline-notification-worker:%s" $img.registry $img.tag)
+  "image" (include "lib.image" (dict "root" $ "name" "faultline-notification-worker"))
   "ports" (list (dict "name" "http" "port" 8084))
   "env" (dict "SERVICE_VERSION" (index .Values.versions "notification-worker") "OTEL_EXPORTER_OTLP_ENDPOINT" "http://otel-collector:4317"
               "CHAOS_ENABLED" (toString .Values.chaos.enabled) "DEPLOYMENT_ENV" "development" "RABBITMQ_URL" "amqp://guest:guest@rabbitmq:5672/")

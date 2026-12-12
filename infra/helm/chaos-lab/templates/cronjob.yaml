@@ -62,7 +62,7 @@ spec:
             fsGroup: 999
           containers:
             - name: chaos-lab
-              image: {{ printf "%s/faultline-chaoslab:%s" .Values.image.registry .Values.image.tag }}
+              image: {{ printf "%s/faultline-chaoslab:%s" .Values.image.registry .Values.image.tag }}{{ with (index (.Values.image.digests | default dict) "faultline-chaoslab") }}@{{ . }}{{ end }}
               args: [run, --backend, k8s, --count, {{ .Values.count | quote }}, --out, /out/$(RUN_DATE)]
               env:
                 - name: RUN_DATE

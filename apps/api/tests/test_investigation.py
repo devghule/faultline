@@ -226,6 +226,45 @@ async def test_stale_runs_are_failed_and_unblock_new_runs(
         assert await fail_stale_investigations(s, NOW, timedelta(minutes=15)) == []
 
 
+async def test_automatic_investigations_are_capped_but_manual_runs_are_not(
+    session: AsyncSession,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    inc, _ = await seed(session)
+    async with session.begin():
+        for _ in range(3):
+            done = await create_investigation(session, inc.id, "grew", None)
+            done.status = "succeeded"
+            done.created_at = NOW - timedelta(hours=1)
+    monkeypatch.setattr(jobs, "get_sessionmaker", lambda: sessions)
+
+    async def fake_defer(investigation_id: str) -> None:
+        return None
+
+    monkeypatch.setattr(jobs.investigate_task, "defer_async", fake_defer)
+    assert await jobs.request_investigation(inc.id, "grew") is None  # 3 automatic runs used
+    assert await jobs.request_investigation(inc.id, "manual", "dev") is not None
+
+
+async def test_automatic_investigations_need_a_gap(
+    session: AsyncSession,
+    sessions: async_sessionmaker[AsyncSession],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    inc, _ = await seed(session)
+    async with session.begin():
+        recent = await create_investigation(session, inc.id, "opened", None)
+        recent.status = "succeeded"
+    monkeypatch.setattr(jobs, "get_sessionmaker", lambda: sessions)
+
+    async def fake_defer(investigation_id: str) -> None:
+        return None
+
+    monkeypatch.setattr(jobs.investigate_task, "defer_async", fake_defer)
+    assert await jobs.request_investigation(inc.id, "grew") is None  # last run under 10 min ago
+
+
 async def test_request_investigation_is_debounced(
     session: AsyncSession,
     sessions: async_sessionmaker[AsyncSession],

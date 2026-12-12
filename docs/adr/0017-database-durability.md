@@ -1,6 +1,6 @@
 # ADR 0017: Faultline database durability and backups
 
-- **Status:** proposed
+- **Status:** accepted
 - **Date:** 2026-12-12
 - **Reversibility:** hard once data matters (moving a live database is the riskiest migration)
 
