@@ -61,7 +61,12 @@ spec:
                 - |
                   set -eu
                   s3="aws s3 --endpoint-url $S3_ENDPOINT"
-                  $s3 cp /dump/ "s3://$BUCKET/faultline/" --recursive
+                  # One plain PUT per dump (limit 5 GB): the most compatible upload for
+                  # S3-compatible stores, unlike the streamed transfer of `aws s3 cp`.
+                  for f in /dump/*.dump; do
+                    aws s3api --endpoint-url "$S3_ENDPOINT" put-object --bucket "$BUCKET" \
+                      --key "faultline/$(basename "$f")" --body "$f" >/dev/null
+                  done
                   cutoff=$(date -u -d "-{{ .keepDays }} days" +%Y%m%dT%H%M%SZ)
                   $s3 ls "s3://$BUCKET/faultline/" | awk '{print $4}' | while read -r name; do
                     stamp=${name#faultline-}; stamp=${stamp%.dump}
