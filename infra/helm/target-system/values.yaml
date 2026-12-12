@@ -50,6 +50,15 @@ resources:
     limits: { memory: 1536Mi } # room for the memory_leak fault (max 1000 MB)
   db:
     requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+
+# Namespace budget (templates/budget.yaml). Worst case: 5 services at 1536Mi, two canary
+# replicas, Postgres, RabbitMQ, Redis, Toxiproxy and k6, about 15Gi. That leaves room on the
+# 24 GB node for Faultline and observability. Set budget: null to turn it off.
+budget:
+  defaultRequest: { cpu: 50m, memory: 64Mi }
+  defaultLimit: { memory: 512Mi }
+  quota: { requests.memory: 6Gi, limits.memory: 18Gi, pods: "30" }
 
 # Canary deploys with Argo Rollouts (ADR 0010); needs the Rollouts controller.
 rollouts:

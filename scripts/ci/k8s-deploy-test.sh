@@ -32,11 +32,14 @@ echo "--- install charts"
 for chart in observability target-system faultline; do
   helm dependency build "infra/helm/$chart" >/dev/null
 done
-helm install observability infra/helm/observability -n observability --create-namespace --set createSecret=true
+kubectl apply -f infra/argocd/cluster/priority-classes.yaml
+helm install observability infra/helm/observability -n observability --create-namespace --set createSecret=true \
+  --set priorityClassName=faultline-critical
 helm install target infra/helm/target-system -n target --create-namespace \
   --set createSecret=true --set image.tag="$TAG"
 helm install faultline infra/helm/faultline -n faultline --create-namespace \
-  --set createSecret=true --set image.tag="$TAG" --set auth.mode=disabled
+  --set createSecret=true --set image.tag="$TAG" --set auth.mode=disabled \
+  --set priorityClassName=faultline-critical
 
 echo "--- wait for workloads"
 for ns in observability target faultline; do

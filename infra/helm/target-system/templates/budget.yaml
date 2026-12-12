@@ -1,0 +1,21 @@
+{{- /* Namespace budget (production review, MUST list): a LimitRange gives every container
+without its own resources a default, and a ResourceQuota caps the namespace total, so a
+fault here cannot take the memory Faultline needs on the shared node. */}}
+{{- with .Values.budget }}
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-resources
+spec:
+  limits:
+    - type: Container
+      defaultRequest: {{- toYaml .defaultRequest | nindent 8 }}
+      default: {{- toYaml .defaultLimit | nindent 8 }}
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: namespace-budget
+spec:
+  hard: {{- toYaml .quota | nindent 4 }}
+{{- end }}

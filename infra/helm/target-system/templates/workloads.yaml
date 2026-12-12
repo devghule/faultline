@@ -31,7 +31,8 @@
   "image" "redis:7.4-alpine"
   "args" (list "redis-server" "--maxmemory" "128mb" "--maxmemory-policy" "allkeys-lru")
   "ports" (list (dict "name" "redis" "port" 6379))
-  "probe" (dict "exec" (list "redis-cli" "ping")))) }}
+  "probe" (dict "exec" (list "redis-cli" "ping"))
+  "resources" (dict "requests" (dict "cpu" "20m" "memory" "64Mi") "limits" (dict "memory" "256Mi")))) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "rabbitmq" "app" (dict
   "image" "rabbitmq:4.1-management-alpine"
@@ -39,7 +40,7 @@
   "env" (dict "RABBITMQ_NODENAME" "rabbit@localhost")
   "probe" (dict "exec" (list "rabbitmq-diagnostics" "-q" "check_port_connectivity") "initialDelay" 60)
   "storage" (dict "size" .Values.storage.rabbitmq "mountPath" "/var/lib/rabbitmq")
-  "resources" (dict "requests" (dict "cpu" "100m" "memory" "256Mi")))) }}
+  "resources" (dict "requests" (dict "cpu" "100m" "memory" "256Mi") "limits" (dict "memory" "1Gi")))) }}
 ---
 {{ include "lib.app" (dict "root" $ "name" "toxiproxy" "app" (dict
   "image" "ghcr.io/shopify/toxiproxy:2.12.0"
