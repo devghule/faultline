@@ -77,7 +77,8 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
-      - uses: docker/build-push-action@v6
+      - id: push
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: ${{ matrix.dockerfile }}
@@ -88,6 +89,16 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+      # Digests pin the exact image in the deploy values (a tag can be re-pushed).
+      - name: Record digest
+        run: |
+          mkdir -p digests
+          echo "${{ steps.push.outputs.digest }}" > "digests/${{ matrix.name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.name }}
+          path: digests/${{ matrix.name }}
+          retention-days: 7
 
   # GitOps (ADR 0010): main is protected, so image tags go to the unprotected deploy
   # branch, which Argo CD reads values from. Each values file is copied from main and
@@ -102,6 +113,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
       - name: Publish image tags to the deploy branch
         env:
           SHA: ${{ github.sha }}
@@ -120,6 +136,10 @@ jobs:
             cp "$f" "$out"
             if yq -e 'has("image")' "$out" >/dev/null 2>&1; then
               yq -i ".image.tag = \"$SHA\"" "$out"
+              for d in "$RUNNER_TEMP"/digests/*; do
+                name="$(basename "$d")"
+                yq -i ".image.digests[\"$name\"] = \"$(cat "$d")\"" "$out"
+              done
             fi
           done
           cd "$DEPLOY"
