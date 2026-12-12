@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from faultline_api import __version__
 from faultline_api.jobs import app as jobs_app
 from faultline_api.routes import auth, costs, demo, events, incidents, investigations, webhooks
-from faultline_api.settings import get_settings
+from faultline_api.settings import Settings, get_settings
 
 
 class Health(BaseModel):
@@ -25,6 +25,17 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
 
 
+def check_production_settings(settings: Settings) -> None:
+    """Fail fast instead of serving production with a guessable secret."""
+    if settings.app_env != "production" or settings.allow_insecure_defaults:
+        return
+    problems = settings.insecure_defaults()
+    if problems:
+        raise RuntimeError(
+            "refusing to start in production with placeholder settings: " + ", ".join(problems)
+        )
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title="Faultline API", version=__version__, lifespan=lifespan)
@@ -34,12 +45,7 @@ def create_app() -> FastAPI:
         """Liveness: the process is up."""
         return Health(status="ok", version=__version__, env=settings.app_env)
 
-    if (
-        settings.app_env == "production"
-        and settings.faultline_auth_mode == "github"
-        and settings.session_secret.get_secret_value() == "change-me-in-dotenv-please"
-    ):
-        raise RuntimeError("SESSION_SECRET must be set in production")
+    check_production_settings(settings)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[settings.ui_base_url],
