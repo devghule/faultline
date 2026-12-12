@@ -103,8 +103,15 @@ if [ "${CHAOS_MESH:-0}" = 1 ]; then
 fi
 echo "--- backup and restore drill (ADR 0017)"
 kubectl -n faultline wait --for=condition=ready pod/s3 --timeout=180s
+# Can a plain client talk to the S3 stand-in at all? Separates "S3 is broken" from "upload is".
+kubectl -n faultline run s3-check --rm -i --restart=Never --image=amazon/aws-cli:2.27.0 \
+  --env=AWS_ACCESS_KEY_ID=test --env=AWS_SECRET_ACCESS_KEY=test --env=AWS_DEFAULT_REGION=us-east-1 \
+  -- --endpoint-url http://s3:9090 s3 ls || echo "s3-check failed"
 kubectl -n faultline create job backup-now --from=cronjob/faultline-db-backup
-kubectl -n faultline wait --for=condition=complete job/backup-now --timeout=300s
+if ! kubectl -n faultline wait --for=condition=complete job/backup-now --timeout=300s; then
+  echo "--- S3 stand-in log"; kubectl -n faultline logs pod/s3 --tail=80 || true
+  exit 1
+fi
 bash scripts/cluster/db-restore.sh | tee /tmp/restore.txt
 grep -q '^alembic|' /tmp/restore.txt && echo "restore drill: dump restored into a scratch database"
 echo "k8s deploy test passed"
