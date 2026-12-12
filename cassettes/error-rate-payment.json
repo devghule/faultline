@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "afef94baeb81fc0bf74b2933064fa57cbfebff3b64fa37e6a57c23217635110f": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 2799,
+    "latency_ms": 1745.7520729999985,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 572,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"payment-service experiencing internal application errors returning 503\",\n      \"service\": \"payment-service\",\n      \"category\": \"application_errors\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"7d2406fe-0fa3-5f82-b9f1-84a3cc140140\",\n        \"a3f18fe9-a43e-5c2d-a6aa-c3c6068c775b\",\n        \"edf62bd2-31f1-5f50-ba64-7ee687540ad3\",\n        \"c9b741fd-599c-557a-b9e5-1ee4be5f1866\"\n      ],\n      \"reasoning\": \"payment-service error ratio jumped to 49% with 503 status codes while its database latency and request latency remain completely stable and healthy, pointing to an internal application failure or external gateway issue originating within payment-service.\",\n      \"next_checks\": [\n        \"Inspect payment-service application logs for stack traces or gateway connection errors\",\n        \"Verify connectivity between payment-service and payment-gateway-mock\"\n      ]\n    },\n    {\n      \"title\": \"order-service failing requests due to downstream payment-service errors\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.8,\n      \"evidence_ids\": [\n        \"5624d41c-2e93-5123-837a-b39f6408b37a\",\n        \"034c7bd9-f2f0-5e44-a4b7-093350558a71\",\n        \"cfa3cad1-1398-5d7e-ac9e-fa7ac2026bdf\"\n      ],\n      \"reasoning\": \"order-service errors are a direct consequence of upstream failures in payment-service as shown by logs indicating payment call failures and traces originating from order-service failing at payment-service.\",\n      \"next_checks\": [\n        \"Check order-service circuit breaker settings and downstream timeout configurations\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "bc53428b37c6099dca49e9293785e68acdb06032e614983058718f9aae6e3da6": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 2030,
+    "latency_ms": 1013.1161659999962,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 216,
+    "provider": "gemini",
+    "text": "{\"summary\": \"Since 2026-12-04T10:00:00+00:00, payment-service has experienced a sharp increase in 5xx errors, reaching 49% failure rate with 503 status codes. This failure has cascaded to order-service, which depends on payment-service, resulting in a 31% error rate on incoming order requests.\",\n  \"suspect_services\": [\"payment-service\", \"order-service\"],\n  \"queries\": [\n    {\"tool\": \"dependency_calls\", \"service\": \"payment-service\", \"metric\": null, \"reason\": \"Check if payment-service is failing when calling the external payment gateway or its local database.\"},\n    {\"tool\": \"error_logs\", \"service\": \"payment-service\", \"metric\": null, \"reason\": \"Retrieve detailed error stack traces from payment-service to identify the root cause of the 503 responses.\"}\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}
