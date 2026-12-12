@@ -41,6 +41,8 @@ class Settings(BaseSettings):
     # A run queued or running longer than this is marked failed by the sweeper (ADR 0015).
     investigation_stale_after_s: int = Field(default=900, ge=60)
     # Nightly retention: finished queue jobs, LLM cache, raw evidence of long-resolved incidents.
+    # Live-update streams per API process (all share one Postgres LISTEN connection).
+    sse_max_clients: int = Field(default=100, ge=1)
     retention_jobs_days: int = Field(default=7, ge=1)
     retention_llm_cache_days: int = Field(default=30, ge=1)
     retention_evidence_days: int = Field(default=30, ge=1)
