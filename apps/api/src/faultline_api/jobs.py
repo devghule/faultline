@@ -29,6 +29,7 @@ from faultline_api.investigation import (
     fail_stale_investigations,
     run_investigation,
 )
+from faultline_api.logs import setup_logging
 from faultline_api.models import Incident, Investigation, InvestigationStatus
 from faultline_api.retention import prune
 from faultline_api.service_graph import ServiceGraphClient
@@ -36,7 +37,9 @@ from faultline_api.settings import get_settings
 from faultline_api.telemetry import setup_tracing
 
 log = logging.getLogger(__name__)
-setup_tracing()  # this module is the worker's entry point and is imported by the API
+# This module is the worker's entry point and is imported by the API: set up both once here.
+setup_tracing()
+setup_logging(get_settings().log_level, get_settings().log_format)
 # The Procrastinate CLI imports `app` by name, so it has to exist at import time. Everything
 # else is created on first use, which keeps importing this module free of side effects.
 app = App(connector=PsycopgConnector(conninfo=get_settings().sync_database_url))
@@ -62,7 +65,12 @@ async def group_alert_task(alert_id: str) -> None:
             session, uuid.UUID(alert_id), graph, timedelta(seconds=get_settings().grouping_window_s)
         )
     if result and (result.created or result.new_service):
-        log.info("incident %s %s", result.incident_id, "opened" if result.created else "grew")
+        log.info(
+            "incident %s %s",
+            result.incident_id,
+            "opened" if result.created else "grew",
+            extra={"incident_id": result.incident_id, "alert_id": alert_id},
+        )
         await on_incident_changed(result.incident_id, "opened" if result.created else "grew")
 
 
@@ -116,7 +124,11 @@ async def request_investigation(
         if pending is not None:
             return None
         if trigger != "manual" and not await _automatic_run_allowed(session, incident_id):
-            log.info("incident %s: automatic investigation capped", incident_id)
+            log.info(
+                "incident %s: automatic investigation capped",
+                incident_id,
+                extra={"incident_id": incident_id},
+            )
             return None
         inv = await create_investigation(session, incident_id, trigger, requested_by)
         investigation_id = inv.id
@@ -160,6 +172,7 @@ async def investigate_task(investigation_id: str) -> None:
         investigation_id,
         result.status,
         len(result.hypotheses),
+        extra={"investigation_id": investigation_id, "incident_id": incident_id},
     )
 
 
@@ -175,7 +188,11 @@ async def sweep_stale_investigations(timestamp: int) -> None:
     async with get_sessionmaker()() as session, session.begin():
         ids = await fail_stale_investigations(session, datetime.now(UTC), stale_after)
     for investigation_id in ids:
-        log.warning("investigation %s was stuck; marked failed", investigation_id)
+        log.warning(
+            "investigation %s was stuck; marked failed",
+            investigation_id,
+            extra={"investigation_id": investigation_id},
+        )
 
 
 @app.periodic(cron="17 3 * * *", periodic_id="retention")
@@ -211,7 +228,11 @@ async def collect_evidence(incident_id: str) -> None:
         incident = await session.get_one(Incident, uuid.UUID(incident_id))
         count = await store(session, incident, collected, start, end)
     log.info(
-        "incident %s: %d evidence items, failed sources %s", incident_id, count, collected.failures
+        "incident %s: %d evidence items, failed sources %s",
+        incident_id,
+        count,
+        collected.failures,
+        extra={"incident_id": incident_id},
     )
 
 
@@ -251,7 +272,9 @@ async def auto_resolve(timestamp: int) -> None:
     for incident_id in ids:
         async with get_sessionmaker()() as session, session.begin():
             if await resolve_incident(session, incident_id, "auto", datetime.now(UTC)):
-                log.info("incident %s auto-resolved", incident_id)
+                log.info(
+                    "incident %s auto-resolved", incident_id, extra={"incident_id": incident_id}
+                )
         await defer_evidence(incident_id)
 
 

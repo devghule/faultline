@@ -16,6 +16,7 @@ class Settings(BaseSettings):
 
     app_env: Literal["development", "production"] = "development"
     log_level: Literal["debug", "info", "warning", "error"] = "info"
+    log_format: Literal["text", "json"] = "text"
 
     # Faultline's own database (ADR 0002): never the target system's.
     faultline_database_url: str = (
