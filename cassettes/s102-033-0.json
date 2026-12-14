@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "1fd89a4b21eaf364b1b9118d614f7ff14f4951240683cb4c81eb1f96a078e358": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 7505,
+    "latency_ms": 1430.346143999941,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 240,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"An incident started on order-service and inventory-service around 15:24 UTC on 2026-12-11, coinciding with a deployment of inventory-service version 1.4.0. High 5xx error rates and failing upstream calls are firing on order-service because requests to inventory-service are failing.\",\n  \"suspect_services\": [\n    \"inventory-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"inventory-service\",\n      \"metric\": null,\n      \"reason\": \"Check error logs on inventory-service to find the root cause of the 5xx errors following the 1.4.0 deployment.\"\n    },\n    {\n      \"tool\": \"error_traces\",\n      \"service\": \"inventory-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect error traces for inventory-service to identify failing endpoints or database/cache calls.\"\n    }\n  ]\n}"
+   }
+  },
+  "79b1b4ae37d3ecb60a158caf56f4e0fa709272b5b354751d468648829ed6e351": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 9294,
+    "latency_ms": 9988.054019999936,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 219,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"inventory-service deployment introduces high error rate\", \"service\": \"inventory-service\", \"category\": \"bad_deploy\", \"confidence\": 0.95, \"evidence_ids\": [\"c43f318d-e530-45d6-9e6c-3608b54f51a3\", \"737b2016-d1b8-4fcc-a504-2059c4d2a0a9\"], \"reasoning\": \"inventory-service was deployed to version 1.4.0 shortly before its 5xx error ratio rose sharply from 0 to over 57%, triggering upstream call failures and 5xx errors in order-service.\", \"next_checks\": [\"Check inventory-service version 1.4.0 application logs for unhandled exceptions or startup failures\", \"Review recent git commits for inventory-service version 1.4.0\"]}]}"
+   }
+  }
+ },
+ "version": 1
+}

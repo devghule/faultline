@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "38672b1be8b70a460bff280cea583e4c721b93385b2649609e7e32c87dfb4793": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 9124,
+    "latency_ms": 7199.162638000189,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 452,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Application errors in payment-service causing downstream failures in order-service\", \"service\": \"payment-service\", \"category\": \"application_errors\", \"confidence\": 0.85, \"evidence_ids\": [\"011859ec-d046-4a20-8329-1adeeaedfd69\", \"1984a202-7d49-484e-bd74-6a275ef70789\", \"01c6c71f-ce38-4db2-8aa5-4ec40d52e4a5\"], \"reasoning\": \"payment-service was deployed (1.0.779) prior to the incident, and its error ratio and log output show unhandled internal server errors generating 5xx responses which bubble up to order-service via payment-api.\", \"next_checks\": [\"Check recent commit logs and application error stack traces for payment-service version 1.0.779\"]}, {\"title\": \"Upstream dependency failures from payment-service affecting order-service\", \"service\": \"order-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.75, \"evidence_ids\": [\"5f7b9e5e-6414-47ea-a4df-b3a6d179669d\", \"093c84e4-b030-46ed-834c-964fa8df7da6\", \"260e5df4-fac2-4b7f-9297-96785d11a764\"], \"reasoning\": \"order-service is experiencing failed calls and increased 5xx errors specifically due to failures when calling payment-api, while its own database and inventory calls remain healthy.\", \"next_checks\": [\"Inspect network tracing between order-service and payment-service (payment-api)\"]}]}"
+   }
+  },
+  "561c6ad2782320c2e4be79fe9db9ac8cbc3b3037bea883a44ad9651a602f1294": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 5802,
+    "latency_ms": 2622.5448250002046,
+    "model": "openai/gpt-oss-120b",
+    "output_tokens": 859,
+    "provider": "groq",
+    "text": "{\"summary\":\"Order-service is experiencing a surge in 5xx errors (\u224819%) and a spike in failed calls to the payment API (\u224828% upstream failures) since around 05:59\u202fUTC, and payment-service is also showing a high 5xx error ratio (\u224829%). The issue began after recent deployments of order-service (5:25\u20115:27) and payment-service (4:21).\",\"suspect_services\":[\"order-service\",\"payment-service\"],\"queries\":[{\"tool\":\"error_logs\",\"service\":\"order-service\",\"metric\":null,\"reason\":\"inspect recent error/warning logs to identify root cause of 5xx responses\"},{\"tool\":\"error_logs\",\"service\":\"payment-service\",\"metric\":null,\"reason\":\"review error logs for internal server errors reported\"},{\"tool\":\"dependency_calls\",\"service\":\"order-service\",\"metric\":null,\"reason\":\"detail failure patterns of calls to payment-api\"},{\"tool\":\"error_traces\",\"service\":\"order-service\",\"metric\":null,\"reason\":\"collect more error traces for POST /orders to see stack traces\"}]}"
+   }
+  }
+ },
+ "version": 1
+}

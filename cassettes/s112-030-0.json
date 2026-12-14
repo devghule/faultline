@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "1ab3d26337cd8a002309bac9901e340d36f9a46aff56f7eb1c81ec2bd82ecc25": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 4261,
+    "latency_ms": 1868.1030420000297,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 447,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Slow message processing in notification-worker causing queue backlog\", \"service\": \"notification-worker\", \"category\": \"queue_backlog\", \"confidence\": 0.9, \"evidence_ids\": [\"7ca9325c-d5f5-4975-806d-0b6059a2a1c8\", \"f7e112dc-b2f5-43d0-b2c2-6031301f07ac\", \"25b91a4d-d778-4557-97ee-28490cdd8638\"], \"reasoning\": \"Traces for notification-worker show excessively slow execution times around 25 seconds per message, directly causing messages to accumulate in the notifications.order-placed RabbitMQ queue.\", \"next_checks\": [\"Inspect notification-worker logs and internal span timings for external calls made during order-placed message processing.\"]}, {\"title\": \"Upstream dependency failures and latency spikes affecting order-service\", \"service\": \"order-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.7, \"evidence_ids\": [\"830a13cb-2f84-4047-8c5b-0d991bdff0f8\", \"89d088c3-29b9-4292-86f5-a9b564ecf5a6\", \"3b9b1d03-9217-41f4-ba35-d53682a0761a\"], \"reasoning\": \"order-service experienced a spike in 5xx errors and failed upstream calls matching the timeframe of latency increases, while its local database latency remained low, indicating a dependency issue.\", \"next_checks\": [\"Check health and latency metrics of payment-service and inventory-service called by order-service.\"]}]}"
+   }
+  },
+  "c4c2c3110157fafd407d5e7731de74fb3eaa870225d38a42cdaed38364bad1a6": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 3177,
+    "latency_ms": 6256.6758440000285,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 284,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"The notification-worker is experiencing a queue backlog on notifications.order-placed due to slow message processing taking over 25 seconds per trace. Simultaneously, order-service showed elevated error ratios and latency spikes starting around 2026-12-12T15:12:55.\",\n  \"suspect_services\": [\n    \"notification-worker\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"notification-worker\",\n      \"metric\": null,\n      \"reason\": \"Check logs on notification-worker to see why message processing is taking ~25 seconds.\"\n    },\n    {\n      \"tool\": \"slow_traces\",\n      \"service\": \"notification-worker\",\n      \"metric\": null,\n      \"reason\": \"Inspect slow traces in detail to identify which internal components or external calls are bottlenecking notification-worker.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Examine order-service error logs around the time of the POST /orders failures and upstream call spikes.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

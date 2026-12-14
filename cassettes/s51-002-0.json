@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "74e3a6116c6aeee2a03e515525813bfd5961d163304745903a7dd6307da676c6": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 7398,
+    "latency_ms": 2882.9721869999503,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 342,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"External payment gateway slowdown\", \"service\": \"payment-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.85, \"evidence_ids\": [\"2e8dd16d-3d47-442f-90f7-2a71bfd64fa5\", \"b3f70105-7b5f-4faa-9e48-88d2b2b07a56\"], \"reasoning\": \"p95 latency of payment-service rose significantly while its internal database latency remains fast, and payment-service depends on an external payment gateway which lacks telemetry.\", \"next_checks\": [\"Check external payment gateway status or mock gateway logs for latency\"]}, {\"title\": \"Upstream timeout/latency propagation to order-service\", \"service\": \"order-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.8, \"evidence_ids\": [\"3c5a9baf-e0a7-4a1b-842f-0ecb2721fc7f\", \"682f006b-dbb9-46ed-8c7f-52c6f76379a1\"], \"reasoning\": \"order-service request latency mirrors payment-service due to HTTP calls to payment-api, while order-service's own database operations remain fast.\", \"next_checks\": [\"Inspect order-service connection timeout configurations for HTTP calls to payment-api\"]}]}"
+   }
+  },
+  "7720caec89de5596b5c4c33239a2068ce37c5c616c4568dcf1630e0aa64b0dd8": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 5898,
+    "latency_ms": 1472.0611650000137,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 238,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"High p95 latency is affecting payment-service and order-service since 2026-12-06T02:04:21Z. Order-service calls payment-service, which in turn calls an external payment gateway, pointing to an external or downstream dependency slowdown.\",\n  \"suspect_services\": [\n    \"payment-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Examine unhandled error logs in payment-service to see if communication with the external payment gateway is failing or timing out.\"\n    },\n    {\n      \"tool\": \"slow_traces\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect slow traces in payment-service to identify which downstream external calls or internal segments are causing the 1.5s+ latency spike.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

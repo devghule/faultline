@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "91ef74901f056f86234c80584f37793696bf1f1257e6321149b4250fade3a4e6": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 5472,
+    "latency_ms": 4120.860183000104,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 281,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"An incident started around 2026-12-06T03:40:21Z where inventory-service p95 latency spiked significantly from ~7ms to nearly 1s following a series of deployments. This latency spike propagated to order-service via downstream dependencies, causing elevated request latencies and unhandled errors when processing orders.\",\n  \"suspect_services\": [\n    \"inventory-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"inventory-service\",\n      \"metric\": null,\n      \"reason\": \"Check for errors or warnings in inventory-service following the latest deployments.\"\n    },\n    {\n      \"tool\": \"dependency_calls\",\n      \"service\": \"inventory-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect downstream/cache calls like Redis or Postgres interaction performance in inventory-service.\"\n    },\n    {\n      \"tool\": \"metric_window\",\n      \"service\": \"inventory-service\",\n      \"metric\": \"upstream_failures\",\n      \"reason\": \"Verify if inventory-service is experiencing upstream or cache failures.\"\n    }\n  ]\n}"
+   }
+  },
+  "99e0a80dd626dbfb791514e8d58dea670870cebd5e6924258e5bf102573b8401": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 6994,
+    "latency_ms": 4988.633957000047,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 594,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Latency regression introduced in inventory-service deploy\",\n      \"service\": \"inventory-service\",\n      \"category\": \"latency_regression\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"fd49bbe6-2d4d-4f14-9655-dd55ac1cb3c6\",\n        \"db9ecd45-f8b0-4d44-920e-a31131ef11e1\",\n        \"94fb7da0-dacb-44c0-8a49-7e7b14f48c8b\"\n      ],\n      \"reasoning\": \"inventory-service underwent multiple version changes ending with version 1.0.661 around the time of the incident, immediately following which its p95 request latency spiked dramatically from ~7ms to ~960ms without an increase in database operation latency.\",\n      \"next_checks\": [\n        \"Check git diff between inventory-service versions 1.1.5 and 1.0.661 for inefficient loops, unindexed queries, or synchronous external calls\",\n        \"Inspect inventory-service application metrics for specific code paths contributing to the latency increase\"\n      ]\n    },\n    {\n      \"title\": \"Upstream dependency latency causing order-service degradation\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.7,\n      \"evidence_ids\": [\n        \"58696e2e-2687-4b52-bbce-b7b53bf7e970\",\n        \"059df583-9746-4aae-acc4-a639c5715744\",\n        \"c81a9005-164b-46fc-9426-21cf3e564103\"\n      ],\n      \"reasoning\": \"order-service p95 latency rose concurrently with inventory-service's latency spike, and order-service traces show slow POST /orders requests due to waiting on inventory-service (which order-service calls over HTTP).\",\n      \"next_checks\": [\n        \"Examine order-service spans to verify if HTTP calls to inventory-service account for the bulk of the request duration\",\n        \"Verify circuit breaker or timeout configurations on order-service HTTP clients\"\n      ]\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

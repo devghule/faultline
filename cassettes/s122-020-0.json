@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "584e6aeca513b26c74388c892bc51a44ed01786ce62b93939d2e56782927328b": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 5429,
+    "latency_ms": 2726.8202919999567,
+    "model": "openai/gpt-oss-120b",
+    "output_tokens": 797,
+    "provider": "groq",
+    "text": "{\"summary\":\"Since 2026-12-13 order-service has been experiencing ~25% failed calls to inventory-service, coinciding with a sharp rise in inventory-service request and database latency after a rapid deploy/rollback. The degraded inventory performance is driving upstream failures and causing order-service latency spikes and downstream notification-worker slow traces.\",\"suspect_services\":[\"inventory-service\",\"order-service\",\"notification-worker\"],\"queries\":[{\"tool\":\"dependency_calls\",\"service\":\"order-service\",\"metric\":null,\"reason\":\"inspect failure rate and latency of order-service calls to inventory-service\"},{\"tool\":\"error_logs\",\"service\":\"inventory-service\",\"metric\":null,\"reason\":\"look for errors that may explain the latency regression\"},{\"tool\":\"error_logs\",\"service\":\"order-service\",\"metric\":null,\"reason\":\"determine if order-service is logging errors for the failed upstream calls\"},{\"tool\":\"metric_window\",\"service\":\"inventory-service\",\"metric\":\"db_pool_usage\",\"reason\":\"check if DB connection pool exhaustion is causing the high DB latency\"}]}"
+   }
+  },
+  "e78b85a810f5c0c88fe06f077977774156cfd98a6e1ccf7b0ee2699da051f5d9": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 8877,
+    "latency_ms": 2056.1501370000315,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 570,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"inventory-service latency regression caused by database operation slowdown\",\n      \"service\": \"inventory-service\",\n      \"category\": \"database_slow_queries\",\n      \"confidence\": 0.9,\n      \"evidence_ids\": [\n        \"fc3b7f10-21df-4161-87fa-3cd58e003216\",\n        \"6d0b3fc0-8545-40c7-893a-51b1a3254af0\",\n        \"7e9955cc-8332-4375-98da-79a382f8334e\"\n      ],\n      \"reasoning\": \"inventory-service p95 request latency and database operation latency surged dramatically at the time of the incident, causing dependent calls from order-service to time out or fail. The database latency rose from ~1ms to over 1.14s on average, indicating slow queries or an underlying database issue within inventory-service.\",\n      \"next_checks\": [\n        \"Check active and slow queries on inventory-service database using pg_stat_activity\",\n        \"Verify whether inventory-cache (Redis) is experiencing connectivity issues, forcing fallback to Postgres\"\n      ]\n    },\n    {\n      \"title\": \"Bad deploy cycle on inventory-service causing transient issues\",\n      \"service\": \"inventory-service\",\n      \"category\": \"bad_deploy\",\n      \"confidence\": 0.6,\n      \"evidence_ids\": [\n        \"5bbd15ef-e579-4204-82ea-129b78f82839\",\n        \"6953c40d-93c8-4ef0-bf85-fe5ce9e9c786\"\n      ],\n      \"reasoning\": \"inventory-service was deployed from version 1.0.245 to 1.3.5 and then quickly rolled back to 1.0.246 shortly before the latency and failure metrics spiked. While rolled back, it may have left behind corrupted cache state, connection pool states, or database locks.\",\n      \"next_checks\": [\n        \"Inspect container logs and restart events for inventory-service around the deployment timestamps\",\n        \"Check Redis cache hit/miss ratio and error logs\"\n      ]\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

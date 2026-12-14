@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "69b6669c37db0e537cf188a0b13f3caffa545f7509f2bda7c32f4d1f0d397799": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 3567,
+    "latency_ms": 14369.130537000274,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 316,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"An incident is occurring with a queue backlog on notification-worker due to messages waiting in notifications.order-placed, alongside slow and error traces observed in order-service and notification-worker following recent deployments.\",\n  \"suspect_services\": [\n    \"notification-worker\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"notification-worker\",\n      \"metric\": null,\n      \"reason\": \"Check error logs on notification-worker to see why messages are failing or processing slowly.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect error logs on order-service to understand the cause of recent POST /orders failures and slow traces.\"\n    },\n    {\n      \"tool\": \"metric_window\",\n      \"service\": \"notification-worker\",\n      \"metric\": \"error_ratio\",\n      \"reason\": \"Check error ratio metrics on notification-worker to quantify processing failures.\"\n    },\n    {\n      \"tool\": \"metric_window\",\n      \"service\": \"notification-worker\",\n      \"metric\": \"latency_p95\",\n      \"reason\": \"Check p95 latency metrics on notification-worker to understand message processing delays.\"\n    }\n  ]\n}"
+   }
+  },
+  "d10a2414a8d250a70f139f3d13b05c721d6865da7911e8939b5f3b10c10b7917": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 4688,
+    "latency_ms": 10266.00114699977,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 674,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Queue backlog on notification-worker caused by slow processing\",\n      \"service\": \"notification-worker\",\n      \"category\": \"queue_backlog\",\n      \"confidence\": 0.9,\n      \"evidence_ids\": [\n        \"8be5df1f-7819-454d-a9c1-a07536978e91\",\n        \"e3ae93c4-8389-4d73-ac39-0a7a960b119d\",\n        \"014d538a-7708-4cef-9e44-08ca4f2144b9\",\n        \"e72cdc83-bee5-445e-9f20-b9654d3196ee\",\n        \"6a96d00e-b198-4411-8e90-f2e990c3a0a5\"\n      ],\n      \"reasoning\": \"The notification-worker shows extremely slow execution times per trace (around 25 seconds), preventing it from processing incoming messages on the notifications.order-placed queue fast enough, leading to a backlog.\",\n      \"next_checks\": [\n        \"Check notification-worker logs and resource usage for downstream bottlenecks or locks.\",\n        \"Inspect rabbitmq queue consumer metrics and prefetch counts.\"\n      ]\n    },\n    {\n      \"title\": \"Upstream latency spike in order-service following recent deploys\",\n      \"service\": \"order-service\",\n      \"category\": \"latency_regression\",\n      \"confidence\": 0.7,\n      \"evidence_ids\": [\n        \"811da3e2-c926-42d3-8c47-1e4a9ee12628\",\n        \"89a92517-57ac-4b15-a48b-baece98d5647\",\n        \"a0e63e25-5618-477c-9b32-4bed58e794b7\",\n        \"367ae41b-c0a7-47bd-a07f-f93689eb4ce3\"\n      ],\n      \"reasoning\": \"order-service experienced intermittent p95 request latency jumps up to 5.6 seconds following recent version changes, corresponding with slow POST /orders traces, though database latency remained low.\",\n      \"next_checks\": [\n        \"Inspect order-service code changes between versions 1.0.777 and 1.6.7 for blocking calls.\",\n        \"Check inventory-service and payment-service call latencies from order-service.\"\n      ]\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

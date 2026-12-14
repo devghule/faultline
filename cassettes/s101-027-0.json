@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "392a20607b8005ea0aff54d7c72f8316f1d1130136f109f629591604adcff45b": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 9543,
+    "latency_ms": 8700.143173000015,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 519,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Upstream failures in payment-api calls from order-service\", \"service\": \"order-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.85, \"evidence_ids\": [\"3d77fe94-3e3d-483e-95dd-0d9f781f75f0\", \"40372c5f-c275-43c9-a0ac-b572f901fe8e\", \"2fc77803-e384-4d1a-b51c-6a36647e72b0\"], \"reasoning\": \"order-service is observing an elevated failure rate and failed calls when communicating with payment-api, leading to HTTP 5xx errors on POST /orders. However, payment-service itself reports zero 5xx errors and healthy dependency calls to payment-gateway-mock, suggesting potential payload, timeout, or integration issues originating or manifesting in order-service's client configuration.\", \"next_checks\": [\"Inspect order-service outbound request logs and timeouts for calls to payment-api\", \"Verify if recent configuration changes in order-service versions altered payment request payloads\"]}, {\"title\": \"Latency regression in order-service handling of payment requests\", \"service\": \"order-service\", \"category\": \"latency_regression\", \"confidence\": 0.65, \"evidence_ids\": [\"edfaca13-b0ef-4696-8ccf-3d61a792a1e4\", \"fe0be62b-6b5a-472d-913c-f38dfa500582\", \"39c815f0-fb63-4610-bce2-e76256da41b7\"], \"reasoning\": \"Traces show slow execution and timeouts in POST /orders on order-service. While payment-service appears healthy with low database latency, order-service p95 latency spikes up to over 2 seconds, indicating internal processing delays or bottlenecks during transaction handling.\", \"next_checks\": [\"Check order-service CPU and memory utilization during request spikes\", \"Review application logs in order-service for unhandled bottlenecks or lock contentions\"]}]}"
+   }
+  },
+  "de86056adebac6970f5b8a596e29f51f1d4eba6f4e97fd96cf27baf1fea4f9d2": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 5915,
+    "latency_ms": 2314.7623250001743,
+    "model": "openai/gpt-oss-120b",
+    "output_tokens": 788,
+    "provider": "groq",
+    "text": "{\"summary\":\"Since 2026-12-11 order-service has seen a sharp rise in 5xx errors (\u224816% error ratio) and upstream call failures to payment\u2011api (\u224832% failure rate), coinciding with recent order-service deployments. The failures are manifesting as error and slow traces on POST /orders, suggesting a problem in the payment path.\",\"suspect_services\":[\"order-service\",\"payment-service\"],\"queries\":[{\"tool\":\"error_logs\",\"service\":\"order-service\",\"metric\":null,\"reason\":\"Inspect error messages causing the 5xx responses\"},{\"tool\":\"dependency_calls\",\"service\":\"order-service\",\"metric\":null,\"reason\":\"Get details of failed calls to payment-api\"},{\"tool\":\"error_logs\",\"service\":\"payment-service\",\"metric\":null,\"reason\":\"Check for errors when payment-service contacts the external payment gateway\"},{\"tool\":\"dependency_calls\",\"service\":\"payment-service\",\"metric\":null,\"reason\":\"Observe any upstream failures from payment-service to its payment\u2011gateway dependency\"}]}"
+   }
+  }
+ },
+ "version": 1
+}

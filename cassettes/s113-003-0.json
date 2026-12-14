@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "5a3165242f0135a6e34ecf1729638173078b026f072cb6416485f943f3234e9d": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 5372,
+    "latency_ms": 5071.087657000135,
+    "model": "openai/gpt-oss-120b",
+    "output_tokens": 1521,
+    "provider": "groq",
+    "text": "{\"hypotheses\":[{\"title\":\"Network connectivity issues between order-service and payment-service\",\"service\":\"order-service\",\"category\":\"network\",\"confidence\":0.45,\"evidence_ids\":[\"cf816e47-7343-4443-8bbe-011ebd624bc7\",\"ea86248d-4593-4461-aac3-81a16533f820\",\"888134a6-2fdd-4ba2-a4e8-aecca462e73b\"],\"reasoning\":\"Order-service shows a sharp rise in failed upstream calls (cf816e47) and a high 5xx error ratio (ea86248d) while its own request latency remains stable. The payment-service metrics (latency, request rate) are unchanged, suggesting the callee is healthy. The errors appear at the order-service trace level, consistent with network time\u2011outs or connection resets rather than internal logic bugs.\",\"next_checks\":[\"Run a curl or tcpdump from an order-service pod to the payment-api endpoint to verify connectivity and latency\",\"Inspect the order-service HTTP client error counters for connection reset or timeout errors\"]},{\"title\":\"Payment-service failing its downstream payment\u2011gateway dependency\",\"service\":\"payment-service\",\"category\":\"upstream_dependency\",\"confidence\":0.35,\"evidence_ids\":[\"de477be7-7fa0-462c-a97c-c0a0d859a327\",\"764af791-272c-4e19-9658-8839c1aa01a4\",\"1f3eb54d-b187-4911-b069-bacefdb7dc73\"],\"reasoning\":\"The investigation note points to upstream failures in payment-service. Metric de477be7 shows calls to the payment\u2011gateway-mock, but no success/failure breakdown. If the gateway is unhealthy, payment-service would return 5xx to order-service, manifesting as upstream call failures. Payment-service latency (764af791) is stable, which could mask underlying gateway errors.\",\"next_checks\":[\"Check logs of payment-service for errors when invoking payment-gateway-mock\",\"Query metrics of the payment\u2011gateway-mock (if available) for error rates or latency spikes\",\"Examine HTTP response codes from payment-service to order-service\"]},{\"title\":\"Order-service internal application errors causing 5xx responses\",\"service\":\"order-service\",\"category\":\"application_errors\",\"confidence\":0.2,\"evidence_ids\":[\"888134a6-2fdd-4ba2-a4e8-aecca462e73b\",\"836ed6d4-9d69-4f7e-9c6d-dab1175f32d5\",\"ea86248d-4593-4461-aac3-81a16533f820\"],\"reasoning\":\"Multiple trace samples (e.g., 888134a6, 836ed6d4) are flagged as error traces for POST /orders, and the 5xx error ratio metric (ea86248d) jumped from 0 to ~0.2. However, request latency remains unchanged and there is no evidence of downstream failures, leaving open the possibility of a bug in order-service handling of payment responses.\",\"next_checks\":[\"Search order-service logs for stack traces or exception messages around the incident window\",\"Review recent code changes or deployments to order-service for potential regressions\",\"Enable higher\u2011resolution error rate metrics for order-service to isolate failure patterns\"]}]}"
+   }
+  },
+  "5b7d0a9b2e085d5fa34b08a6d6d66bcf92e310f8d21b703ffe1ae6105cf7429b": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 4183,
+    "latency_ms": 2050.974623000002,
+    "model": "openai/gpt-oss-120b",
+    "output_tokens": 691,
+    "provider": "groq",
+    "text": "{\"summary\":\"Since around 2026-12-12 11:05\u202fUTC, order-service has seen a surge in 5xx errors and a 41% failure rate on calls to payment\u2011api. The investigation notes point to upstream failures in payment-service, suggesting the root cause lies there.\",\"suspect_services\":[\"order-service\",\"payment-service\"],\"queries\":[{\"tool\":\"metric_window\",\"service\":\"payment-service\",\"metric\":\"upstream_failures\",\"reason\":\"Determine if payment-service is experiencing failures when calling the external payment gateway, which could cause order-service upstream errors\"},{\"tool\":\"error_logs\",\"service\":\"payment-service\",\"metric\":null,\"reason\":\"Review recent error logs from payment-service for signs of internal failures\"},{\"tool\":\"error_traces\",\"service\":\"payment-service\",\"metric\":null,\"reason\":\"Collect error traces from payment-service to see where request handling breaks\"},{\"tool\":\"dependency_calls\",\"service\":\"payment-service\",\"metric\":null,\"reason\":\"Inspect call latency and error rates from payment-service to the payment\u2011gateway mock\"}]}"
+   }
+  }
+ },
+ "version": 1
+}

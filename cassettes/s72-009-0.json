@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "b71db461e2aba94768eb346cfb030acb0b51a529ef012bf7cf5b37be1c7fcd50": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 9489,
+    "latency_ms": 11117.446838999967,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 269,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Upstream failures in payment gateway called by payment-service\", \"service\": \"payment-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.9, \"evidence_ids\": [\"f794d874-7eef-42e0-b3ec-5a13815d060c\", \"a5b3d9cf-f664-47a4-adac-9762cc7ea21f\", \"70948934-a3e6-428c-909a-074f2647f088\", \"01edf0d9-2f20-487e-ad40-543a560bce65\"], \"reasoning\": \"payment-service experienced a sudden surge in failed upstream calls to payment-gateway-mock and 5xx error ratios right after a deployment, causing dependent order-service requests to fail.\", \"next_checks\": [\"Check logs and status of payment-gateway-mock\", \"Review changes introduced in payment-service version 1.0.729\"]}]}"
+   }
+  },
+  "fbe455e111f8581e6e723035427717634c0fc1e24b8601a1973df94bc5e6a884": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 7648,
+    "latency_ms": 7599.53568200001,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 249,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"High error rates and upstream failure rates began on payment-service and order-service around 08:16 UTC on 2026-12-08, shortly after a deploy of payment-service version 1.0.729. Both services are experiencing a surge in 5xx responses due to failing calls to the payment gateway.\",\n  \"suspect_services\": [\n    \"payment-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect error logs on payment-service to identify the root cause of failures when calling payment-gateway-mock following the 1.0.729 deployment.\"\n    },\n    {\n      \"tool\": \"error_traces\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Examine error traces to pinpoint where payment-service requests fail when interacting with external payment dependencies.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

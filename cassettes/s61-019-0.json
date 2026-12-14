@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "dd930f5a198782118bcb87626ea7faeabb12a1bd86a888c271d03096963d93b1": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 3556,
+    "latency_ms": 2785.1411530000405,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 208,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"The notification-worker is experiencing a queue backlog on the notifications.order-placed queue due to slow processing of messages. Concurrently, order-service showed elevated error ratios and latency following recent deployments.\",\n  \"suspect_services\": [\n    \"notification-worker\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"notification-worker\",\n      \"metric\": null,\n      \"reason\": \"Examine error logs on notification-worker to determine why message processing is taking over 23 seconds per task.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Check recent error logs on order-service to understand the root cause of the 5xx errors and failed requests.\"\n    }\n  ]\n}"
+   }
+  },
+  "f65ae0397e206e453bb42403b460c8a5cee136f256ef3f4d990c2c794ed78b89": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 4673,
+    "latency_ms": 1962.8911419999895,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 632,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Slow processing in notification-worker causing queue backlog\",\n      \"service\": \"notification-worker\",\n      \"category\": \"queue_backlog\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"6bc7e733-83dd-4c3a-a715-4e852b74b721\",\n        \"a155cdc5-17a3-402a-aff8-2de38dc148e6\",\n        \"4782cf8f-4b47-4fc0-a89e-3f00ae78cd60\",\n        \"f72c270f-ecb8-4d69-bb55-f987fbc21ad1\",\n        \"8521dce4-c8b7-4415-9b56-1d53410252ba\"\n      ],\n      \"reasoning\": \"The alert and traces directly indicate that notification-worker is processing messages very slowly (durations around 23 seconds per message), which explains the backlog of 229 messages on the notifications.order-placed queue.\",\n      \"next_checks\": [\n        \"Inspect notification-worker logs and internal dependency calls for timeouts or external API bottlenecks\"\n      ]\n    },\n    {\n      \"title\": \"Transient application errors and latency in order-service after deploy\",\n      \"service\": \"order-service\",\n      \"category\": \"bad_deploy\",\n      \"confidence\": 0.65,\n      \"evidence_ids\": [\n        \"b44beef8-24d3-4b00-b7b7-f27c8dae3445\",\n        \"a978f926-f7d0-497d-b8c9-98f4836b1498\",\n        \"b832752c-eff8-4d4b-902a-e316468292b7\",\n        \"e854eb59-adfc-4182-8ada-1a74f3ae05b2\"\n      ],\n      \"reasoning\": \"Deployments of order-service occurred shortly before spikes in error ratio and p95 latency, though metrics show the error rate has since returned to zero.\",\n      \"next_checks\": [\n        \"Check order-service error logs around the time of the deployments for uncaught exceptions or failed database/upstream calls\"\n      ]\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

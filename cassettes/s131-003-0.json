@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "586fc7bcca4f71089bd2d92cc957e0a6d145066497a50fc4bbfabece4880758d": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 4236,
+    "latency_ms": 3122.372194000036,
+    "model": "openai/gpt-oss-120b",
+    "output_tokens": 958,
+    "provider": "groq",
+    "text": "{\"summary\":\"Memory usage on order-service has been rising since 2026-12-14T09:33:21Z, accompanied by intermittent high request latency and multiple error/slow traces on POST /orders. Downstream services (inventory and payment) show normal error ratios and stable throughput, so the leak likely originates in order-service itself or its interactions.\",\"suspect_services\":[\"order-service\",\"inventory-service\",\"payment-service\"],\"queries\":[{\"tool\":\"error_logs\",\"service\":\"order-service\",\"metric\":null,\"reason\":\"Look for OOM or GC warnings that explain the memory growth\"},{\"tool\":\"dependency_calls\",\"service\":\"order-service\",\"metric\":null,\"reason\":\"Inspect latency and failure rates of calls to inventory-service and payment-service which could cause back\u2011pressure\"},{\"tool\":\"error_traces\",\"service\":\"order-service\",\"metric\":null,\"reason\":\"Collect additional error traces to see if specific failures correlate with memory increase\"},{\"tool\":\"metric_window\",\"service\":\"order-service\",\"metric\":\"db_pool_usage\",\"reason\":\"Check if DB connection pool saturation is contributing to memory pressure\"}]}"
+   }
+  },
+  "926166d106ffa04ade95b16921fdb84bac2bcd344c16318e169ad2f1c5b4fcb6": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 7061,
+    "latency_ms": 1253.9930289999575,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 232,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Memory growth and heap allocation pressure causing request latency spikes in order-service\", \"service\": \"order-service\", \"category\": \"resource_exhaustion\", \"confidence\": 0.85, \"evidence_ids\": [\"0894689d-dca2-4f35-9bac-0f734fc35199\", \"347f29d0-a2a6-44e5-b848-d84600e2a153\"], \"reasoning\": \"The alert and metrics indicate that order-service resident memory keeps growing, coinciding with spikes in p95 request latency up to 2.2 seconds and multiple slow/error traces on POST /orders. Database latencies and downstream services remain healthy, pointing to internal resource exhaustion.\", \"next_checks\": [\"Check memory profiler / heap dumps for order-service to identify leaking objects or unclosed collections\", \"Review recent commits to order-service for unbounded caching or event listener memory leaks\"]}]}"
+   }
+  }
+ },
+ "version": 1
+}

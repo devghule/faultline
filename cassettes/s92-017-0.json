@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "2b68c3a232dcf0c510f451320f4833eea124181b0ed218a9d1c4d66e7367f010": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 4651,
+    "latency_ms": 7108.455878999848,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 626,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Queue backlog due to slow message processing on notification-worker\",\n      \"service\": \"notification-worker\",\n      \"category\": \"queue_backlog\",\n      \"confidence\": 0.95,\n      \"evidence_ids\": [\n        \"f7dce73b-e0db-4752-81a5-1b9c11c53b16\",\n        \"ca1489e5-8810-422a-8f6a-4f0e303669b2\",\n        \"79987c4b-ed75-44cf-b26a-2e1486addaa9\",\n        \"8b727dd7-917f-4a9c-ae85-57e5cdf6c36a\",\n        \"c4bcc2dd-a23e-45b0-8f70-ade6524b89e5\"\n      ],\n      \"reasoning\": \"The notification-worker is experiencing a queue backlog on the notifications.order-placed queue because individual message processing traces are taking ~23 seconds each, significantly reducing consumption throughput.\",\n      \"next_checks\": [\n        \"Inspect application logs on notification-worker to identify external calls or bottlenecks causing ~23s execution times\"\n      ]\n    },\n    {\n      \"title\": \"Transient upstream dependency or network issues causing order-service latency and errors\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.7,\n      \"evidence_ids\": [\n        \"9d364d5e-7cdb-4144-a7af-849dc2f4d64c\",\n        \"a9185461-fe96-4beb-954c-27a6eb1cc5c5\",\n        \"757cbc3c-6c2f-4c98-bd4a-741375d3da53\",\n        \"c969e5f4-4a61-404b-9eed-8987ea0e714e\"\n      ],\n      \"reasoning\": \"order-service experienced spikes in p95 request latency, 5xx error ratios, and failed upstream calls concurrently, though database operation latencies remained normal.\",\n      \"next_checks\": [\n        \"Check payment-service and inventory-service health and telemetry for errors or latency during the incident window\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "65166ae8cd1aa2518a12ba37b6631aeb40b7672909e4237188dad4a9c5bb574c": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 3487,
+    "latency_ms": 2276.3607209999464,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 282,
+    "provider": "gemini",
+    "text": "{\"summary\": \"A queue backlog has formed on notification-worker with over 200 messages waiting in the notifications.order-placed queue, accompanied by slow processing traces taking around 23 seconds each. Meanwhile, order-service has experienced intermittent request latency spikes and 5xx errors during the same timeframe.\",\n  \"suspect_services\": [\n    \"notification-worker\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"notification-worker\",\n      \"metric\": null,\n      \"reason\": \"Check error logs on notification-worker to understand why message consumption is taking over 23 seconds per task.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Investigate error logs on order-service to identify the cause of the intermittent 5xx errors and failed requests.\"\n    },\n    {\n      \"tool\": \"metric_window\",\n      \"service\": \"notification-worker\",\n      \"metric\": \"error_ratio\",\n      \"reason\": \"Assess the error ratio metric on notification-worker to quantify failures during message processing.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

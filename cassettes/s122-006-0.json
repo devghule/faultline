@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "757f03c6875c488ca5fe62a38d3712ab0070ab820741e5261a15e0adc574231e": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 3754,
+    "latency_ms": 4253.889630000003,
+    "model": "openai/gpt-oss-120b",
+    "output_tokens": 1775,
+    "provider": "groq",
+    "text": "{\"hypotheses\":[{\"title\":\"notification-worker processing latency regression causing queue backlog\",\"service\":\"notification-worker\",\"category\":\"latency_regression\",\"confidence\":0.6,\"evidence_ids\":[\"20cfa5ed-781e-465f-a390-4cfd604446d6\",\"222e531a-92f5-4f62-a9c4-63a26cfedb34\",\"8b6ab15a-c07d-44f6-a3e0-1e64747a7f7a\"],\"reasoning\":\"Multiple trace samples from notification-worker show ~23\u202fs execution time, far exceeding normal processing. The backlog alert indicates messages are accumulating, consistent with a slowdown in the consumer. No evidence of downstream failures, so the slowdown is likely internal.\",\"next_checks\":[\"run a read\u2011only check of notification\u2011worker CPU/memory usage (e.g., top/ps) and inspect its internal processing metrics for latency spikes\"]},{\"title\":\"order-service upstream dependency failures leading to high error rate and latency\",\"service\":\"order-service\",\"category\":\"upstream_dependency\",\"confidence\":0.3,\"evidence_ids\":[\"98524b51-4158-438b-a3b5-97407d8f2d66\",\"efbeafcf-42e6-466e-a744-046978444889\",\"7621825c-cc6f-4750-aea6-ddcf10a037fe\"],\"reasoning\":\"Metric 'failed upstream calls' spikes, and several error traces from order-service appear alongside slow traces. This pattern points to a downstream service (e.g., inventory or payment) becoming unreliable, causing order-service to return 5xx and higher latency.\",\"next_checks\":[\"query tracing data for order-service to identify which downstream HTTP call (inventory-service or payment-service) has increased latency or error rates\"]},{\"title\":\"order-service application errors causing request failures\",\"service\":\"order-service\",\"category\":\"application_errors\",\"confidence\":0.1,\"evidence_ids\":[\"5582f3ac-a390-4a90-af18-e32fdfa90a82\",\"ae3216a2-5f72-4cf2-a12b-3f16d6dd862c\"],\"reasoning\":\"The 5xx error ratio metric spikes to ~97% and p95 request latency rises to >6\u202fs, while database latency remains low, indicating the failures originate inside order-service itself rather than its storage layer.\",\"next_checks\":[\"inspect order-service logs for exception stack traces around the spike period and verify recent code changes or config updates\"]}]}"
+   }
+  },
+  "ac16170e1c7b45c6e3ba8ffc58797add06d2ffd65b7dfdd7d02d895f0ee067fa": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 3436,
+    "latency_ms": 991.3224140000239,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 163,
+    "provider": "gemini",
+    "text": "{\"summary\": \"An incident is currently firing due to a queue backlog on notification-worker, with messages waiting in the notifications.order-placed queue. Additionally, order-service is experiencing elevated latencies and error rates on POST /orders requests.\", \"suspect_services\": [\"notification-worker\", \"order-service\"], \"queries\": [{\"tool\": \"error_logs\", \"service\": \"notification-worker\", \"metric\": null, \"reason\": \"Check logs on notification-worker to see why messages are processing slowly or failing from the queue.\"}, {\"tool\": \"error_logs\", \"service\": \"order-service\", \"metric\": null, \"reason\": \"Inspect error logs on order-service to understand the cause of recent 5xx errors and slow POST /orders requests.\"}]}"
+   }
+  }
+ },
+ "version": 1
+}

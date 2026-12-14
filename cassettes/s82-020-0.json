@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "4f345b35ad67dfed1effdbd4cff71972210542e03c440cf46c65cb713dc58d3e": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 6577,
+    "latency_ms": 3066.445061999957,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 246,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"An incident on inventory-service began around 2026-12-09T07:53:18+00:00 immediately following the deployment of inventory-service version 1.7.7, causing its 5xx error ratio to rise to nearly 18% and resulting in upstream call failures from order-service.\",\n  \"suspect_services\": [\n    \"inventory-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"inventory-service\",\n      \"metric\": null,\n      \"reason\": \"Examine error logs on inventory-service to identify the root cause of the 5xx responses introduced in version 1.7.7.\"\n    },\n    {\n      \"tool\": \"error_traces\",\n      \"service\": \"inventory-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect error traces on inventory-service to see which endpoints or database/cache interactions are failing.\"\n    }\n  ]\n}"
+   }
+  },
+  "dfa3dc2845f5a6a75c75401d4ff5ed2c3d21cbf376d8e56ef7f72f32f7877acf": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 8195,
+    "latency_ms": 5557.910680999953,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 318,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Bad deploy of inventory-service causing 5xx errors\",\n      \"service\": \"inventory-service\",\n      \"category\": \"bad_deploy\",\n      \"confidence\": 0.95,\n      \"evidence_ids\": [\n        \"0ee4d11f-0215-402b-97c7-e7d807ccde99\",\n        \"777bca4b-725a-48b0-aac9-c7f8fc38d9d4\",\n        \"aad31eb8-ffcb-43ee-b59e-643c66ca91e9\"\n      ],\n      \"reasoning\": \"The error ratio on inventory-service spiked immediately following the deployment of version 1.7.7 at 07:53:18, and later resolved when rolled back to 1.0.978. Database latencies remained low, indicating an application-level regression in the new release.\",\n      \"next_checks\": [\n        \"Review application error logs and stack traces for inventory-service version 1.7.7\",\n        \"Check code diff between version 1.0.976 and 1.7.7 for inventory-service\"\n      ]\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

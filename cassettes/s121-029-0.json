@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "1976c4da79fc6c6cf2ebf31a633494bc7727ac25828baeadfe217d748fe75921": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 8308,
+    "latency_ms": 1935.9331470000143,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 541,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Memory leak / unbounded resource retention in order-service\", \"service\": \"order-service\", \"category\": \"resource_exhaustion\", \"confidence\": 0.85, \"evidence_ids\": [\"04cba5f7-9c42-401d-8f94-f319052afe51\", \"a7506d79-d9a3-43d8-9304-2bb026cb503a\"], \"reasoning\": \"The alert explicitly states that resident memory keeps growing on order-service, which aligns with the triage investigation summary indicating a memory leak or unbounded resource retention.\", \"next_checks\": [\"Inspect heap dumps or memory profiling metrics for order-service to identify leaking objects or growing collections.\"]}, {\"title\": \"Intermittent slow dependency calls or request processing latency\", \"service\": \"order-service\", \"category\": \"latency_regression\", \"confidence\": 0.5, \"evidence_ids\": [\"04cba5f7-9c42-401d-8f94-f319052afe51\", \"a7506d79-d9a3-43d8-9304-2bb026cb503a\"], \"reasoning\": \"p95 request latency for order-service spikes up to 2.368 seconds, and multiple slow trace samples for POST /orders are observed.\", \"next_checks\": [\"Examine trace spans for POST /orders to isolate which downstream calls or internal operations contribute most to the latency.\"]}, {\"title\": \"Inventory service brief request latency spike\", \"service\": \"inventory-service\", \"category\": \"latency_regression\", \"confidence\": 0.3, \"evidence_ids\": [\"b735c718-5d99-40ec-b17e-65d4037e91af\", \"59b35c89-b18b-4ce2-bba3-67b4239ef746\"], \"reasoning\": \"inventory-service exhibits a brief p95 request latency spike up to nearly 1 second, though database latency remains very low, suggesting potential cache or internal processing delays.\", \"next_checks\": [\"Check Redis cache hit/miss rates and error logs for inventory-service around the time of the spike.\"]}]}"
+   }
+  },
+  "b14a58b0e016b41e2d17c64ffd096ab621ea80b4f2704472e464c4efa8adf908": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 6389,
+    "latency_ms": 1168.6097239999071,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 268,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"order-service is experiencing a memory-growing alert and unbounded resource retention since 2026-12-13T12:56:21+00:00. Slow traces on POST /orders and dependency traces indicate possible downstream or resource accumulation issues.\",\n  \"suspect_services\": [\n    \"order-service\",\n    \"inventory-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Check for errors or warnings related to memory consumption or unclosed connections in order-service.\"\n    },\n    {\n      \"tool\": \"slow_traces\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Examine slow traces on POST /orders to identify bottlenecks causing delayed requests.\"\n    },\n    {\n      \"tool\": \"dependency_calls\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect upstream and downstream dependency calls made by order-service during request execution.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "3f429de79218af4bd2cab12a853714762649a9851a7bec90ab22bb883b3bd85d": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 4736,
+    "latency_ms": 3913.7450149996766,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 355,
+    "provider": "gemini",
+    "text": "{\"hypotheses\": [{\"title\": \"Resident memory growth in payment-service\", \"service\": \"payment-service\", \"category\": \"resource_exhaustion\", \"confidence\": 0.85, \"evidence_ids\": [\"88a7afa3-c7d6-4da1-adc8-3117dcfd4618\", \"72bcc2ff-6001-4be9-9d76-8d45a6f8bdce\"], \"reasoning\": \"The alert explicitly states that resident memory keeps growing on payment-service, which aligns with downstream latency spikes observed in order-service calls during requests involving payment processing.\", \"next_checks\": [\"Check memory profiling or heap dumps on payment-service to identify leaking objects or cache accumulation.\"]}, {\"title\": \"Intermittent latency spikes in order-service due to payment dependency\", \"service\": \"order-service\", \"category\": \"upstream_dependency\", \"confidence\": 0.65, \"evidence_ids\": [\"88a7afa3-c7d6-4da1-adc8-3117dcfd4618\", \"72bcc2ff-6001-4be9-9d76-8d45a6f8bdce\"], \"reasoning\": \"order-service shows occasional high p95 request latency samples (up to 2.39s) during POST /orders traces, corresponding with the resource pressure on payment-service.\", \"next_checks\": [\"Inspect distributed traces for POST /orders to confirm whether time is spent waiting on payment-service calls.\"]}]}"
+   }
+  },
+  "f5393faffb566fb5191626f735c1a48ddac29921c35ea79c47ac2bd4fb1416ef": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 3643,
+    "latency_ms": 4327.894880999793,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 216,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"The payment-service is experiencing a resident memory growth issue starting around 2026-12-05T02:54:51Z. Meanwhile, order-service is showing intermittent latency spikes in its requests due to downstream or dependency behavior.\",\n  \"suspect_services\": [\n    \"payment-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Check logs for unclosed resources, memory leaks, or heavy allocations in payment-service.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Examine error logs for order-service to see why POST /orders traces are failing or experiencing latency.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "47d67a1ee8df4d1a71f494dc9da6fa627fb002f3ec704571402ce81db17f2fc7": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 9993,
+    "latency_ms": 4185.275626000021,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 484,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Database connection pool exhaustion in payment-service\",\n      \"service\": \"payment-service\",\n      \"category\": \"connection_pool_exhaustion\",\n      \"confidence\": 0.95,\n      \"evidence_ids\": [\n        \"1b6cf0b2-df19-4de4-b215-c269f3b8be1c\",\n        \"8ff9a984-577d-45d5-9734-5f1553256939\"\n      ],\n      \"reasoning\": \"payment-service logs show repeated 'timeout exceeded when trying to connect' errors and its DB connection pool usage reached 1.0 (100%), causing requests to fail with 5xx errors and saturating connection capacity.\",\n      \"next_checks\": [\n        \"Check active database connection count and max_connections limit in Postgres for payment-service\",\n        \"Inspect payment-service application connection leak patterns or connection timeout configurations\"\n      ]\n    },\n    {\n      \"title\": \"Upstream dependency failures cascading from payment-service to order-service\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"9d370785-c291-4bfa-993f-5220cdcf4760\",\n        \"bbe95f62-2e7d-4a3c-bda7-df897dc884c0\"\n      ],\n      \"reasoning\": \"order-service depends on payment-service via payment-api. Due to payment-service's connection pool exhaustion, order-service experiences surging failed upstream calls and elevated p95 latency.\",\n      \"next_checks\": [\n        \"Verify order-service HTTP timeout settings when calling payment-service\",\n        \"Check circuit breaker status between order-service and payment-service\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "e3f571c6f10a585bd3e0a4236009b8615054c315eb28939b041ca71b53f67795": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 8006,
+    "latency_ms": 1665.6067550002263,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 237,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"Since 2026-12-07T05:15:21Z, payment-service and order-service have experienced surging 5xx error rates and elevated p95 latency. The primary root cause appears to be database connection pool saturation in payment-service due to connection timeouts, which cascades to order-service via failed upstream payment calls.\",\n  \"suspect_services\": [\n    \"payment-service\",\n    \"order-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"metric_window\",\n      \"service\": \"payment-service\",\n      \"metric\": \"db_pool_usage\",\n      \"reason\": \"Check database connection pool saturation metrics for payment-service to confirm connection exhaustion.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Inspect error logs on payment-service to identify the specific database or gateway queries timing out.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

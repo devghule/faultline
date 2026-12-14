@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "14ab908417e2a8ba23d60728acd3e6d19eb03fa2f4d74905fea2650b5e058577": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 5789,
+    "latency_ms": 5670.200752999989,
+    "model": "openai/gpt-oss-120b",
+    "output_tokens": 2403,
+    "provider": "groq",
+    "text": "{\"hypotheses\":[{\"title\":\"Recent order-service deployment introduced a bug causing 5xx responses\",\"service\":\"order-service\",\"category\":\"bad_deploy\",\"confidence\":0.6,\"evidence_ids\":[\"75f5ec06-4387-4a57-a841-896eefb889a7\",\"dc917dbf-a102-4271-812e-bc6f00cbe259\",\"213b33a6-68e0-4d31-b700-a86ce9f9374a\",\"2417428d-a799-4a82-b6d8-9e1ab7bcb330\"],\"reasoning\":\"A new version (1.1.7) was deployed at 05:05:25 and the 5xx alert fired 90\u202fs later. The error\u2011ratio metric spikes and an error trace appear immediately after the deploy, suggesting the change itself is responsible rather than a downstream issue.\",\"next_checks\":[\"git diff between versions 1.0.0 and 1.1.7 for order-service\",\"search order-service logs for stack traces around 2026-12-07T05:06 UTC\",\"verify pod restart timestamps for order-service after the deploy\"]},{\"title\":\"Payment-service experienced errors and latency spikes, propagating failures to order-service\",\"service\":\"payment-service\",\"category\":\"upstream_dependency\",\"confidence\":0.5,\"evidence_ids\":[\"8823939a-4a80-462d-b878-7889beb6f452\",\"ebfb792c-31a5-49d7-8613-b56564e8207e\",\"a21c33b2-e4cb-4689-9483-82de4fc028ab\",\"6b371d6d-3b6e-4462-bcda-75f8cbc21b63\"],\"reasoning\":\"Payment-service showed a burst of 5xx errors (max\u202f1.0) and high latency (p95 up to 4.9\u202fs) just before the order-service alert. Order-service dependency metrics record a higher p95 (0.238\u202fs) for calls to payment-api, indicating the downstream slowness could cause order-service timeouts and errors.\",\"next_checks\":[\"inspect payment-service logs for 5xx errors between 04:45 and 05:07 UTC\",\"query payment-service error\u2011ratio and latency metrics over the same period\",\"run a connectivity test from order-service pod to payment-api (e.g., curl)\"]},{\"title\":\"Order-service is returning internal application errors\",\"service\":\"order-service\",\"category\":\"application_errors\",\"confidence\":0.4,\"evidence_ids\":[\"213b33a6-68e0-4d31-b700-a86ce9f9374a\",\"2417428d-a799-4a82-b6d8-9e1ab7bcb330\",\"18a0f72d-1b97-48f6-b7ad-afa387a4864f\"],\"reasoning\":\"The 5xx error ratio is high and an error trace (duration\u202f8\u202fms) shows a quick failure path, indicating the service itself is generating errors rather than only timing out. Latency spikes in the p95 request latency metric also align with error occurrences.\",\"next_checks\":[\"search order-service logs for exception stack traces around the alert time\",\"run a local reproducer of POST /orders to capture error responses\",\"examine recent code changes for unhandled error paths\"]}]}"
+   }
+  },
+  "2fe4c92345afb7ee654937b34331b368e50d8a9a223cda5d0176b066caa5957b": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 4545,
+    "latency_ms": 2288.3419059999997,
+    "model": "openai/gpt-oss-120b",
+    "output_tokens": 837,
+    "provider": "groq",
+    "text": "{\"summary\":\"Since 2026-12-07T05:06 UTC order-service has a high 5xx error rate (~15%) and extremely slow POST /orders traces (~8\u202fs). The problem started after the order-service 1.1.7\u21921.0.785 deployment and aligns with recent spikes in payment-service errors and upstream call failures.\",\"suspect_services\":[\"order-service\",\"payment-service\"],\"queries\":[{\"tool\":\"error_logs\",\"service\":\"order-service\",\"metric\":null,\"reason\":\"inspect error messages causing the 5xx responses\"},{\"tool\":\"dependency_calls\",\"service\":\"order-service\",\"metric\":null,\"reason\":\"determine which upstream services (payment, inventory) are failing or slow for order requests\"},{\"tool\":\"metric_window\",\"service\":\"order-service\",\"metric\":\"upstream_failures\",\"reason\":\"measure upstream failure rate not currently shown\"},{\"tool\":\"error_logs\",\"service\":\"payment-service\",\"metric\":null,\"reason\":\"investigate recent spikes in payment-service 5xx errors that may affect order-service\"}]}"
+   }
+  }
+ },
+ "version": 1
+}

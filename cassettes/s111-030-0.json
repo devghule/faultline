@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "0b915a3110c73f18c85e2792936b4bf4745144bbcf5260938710114f55d6279d": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 3368,
+    "latency_ms": 2802.9740850000735,
+    "model": "openai/gpt-oss-120b",
+    "output_tokens": 1034,
+    "provider": "groq",
+    "text": "{\"hypotheses\":[{\"title\":\"notification-worker processing latency has regressed\",\"service\":\"notification-worker\",\"category\":\"latency_regression\",\"confidence\":0.71,\"evidence_ids\":[\"d790eb32-e7b1-4b69-843a-30711be7fc18\",\"39f3ed2d-33c7-49d0-b2c7-8799fb27ce98\"],\"reasoning\":\"Multiple trace samples from notification-worker show end\u2011to\u2011end durations of ~21\u202fs, far longer than typical background job processing. The backlog alert (181 messages) indicates the worker cannot keep up with the incoming rate. No error spikes or DB latency changes are reported, pointing to a pure slowdown rather than failures.\",\"next_checks\":[\"Run a read\u2011only metrics query on notification-worker CPU and memory usage (e.g., prometheus query cpu_usage_seconds_total{service=\\\"notification-worker\\\"})\",\"Inspect recent logs for GC pauses or thread pool saturation in notification-worker\",\"Check the average processing time per message from the worker\u2019s internal metrics if available\"]},{\"title\":\"notification-worker is hitting resource exhaustion (CPU/memory)\",\"service\":\"notification-worker\",\"category\":\"resource_exhaustion\",\"confidence\":0.42,\"evidence_ids\":[\"d790eb32-e7b1-4b69-843a-30711be7fc18\",\"e74cbb88-0be7-4b89-9206-aacff287508b\"],\"reasoning\":\"The same slow traces could be caused by the process being starved for CPU or memory, leading to long GC pauses or thread contention. While no explicit resource metrics are provided, the magnitude of the slowdown (21\u202fs) is typical of a container under pressure. This hypothesis is weaker than pure latency regression because we lack direct resource measurements.\",\"next_checks\":[\"Query the container\u2019s memory usage and OOM kill events for notification-worker\",\"Check the process\u2019s thread pool and goroutine counts via runtime metrics\",\"Review recent scaling events or node pressure alerts that might affect the worker\"]}]}"
+   }
+  },
+  "b17473c2a6a819325ccc85a695d4d18b5842f0629990a4d1672ecdd64585b14c": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 2537,
+    "latency_ms": 1960.4742880000003,
+    "model": "openai/gpt-oss-120b",
+    "output_tokens": 734,
+    "provider": "groq",
+    "text": "{\"summary\":\"The notification-worker has a growing backlog of 181 messages since 2026-12-12T15:08 UTC, and recent trace samples show very slow processing (~21\u202fs). No clear error spikes are visible yet, so the worker\u2019s processing rate and possible errors need further investigation.\",\"suspect_services\":[\"notification-worker\"],\"queries\":[{\"tool\":\"error_logs\",\"service\":\"notification-worker\",\"metric\":null,\"reason\":\"Check for runtime errors that may be causing the slow processing and backlog.\"},{\"tool\":\"metric_window\",\"service\":\"notification-worker\",\"metric\":\"throughput\",\"reason\":\"Determine the current processing rate of the worker compared to the queue size.\"},{\"tool\":\"metric_window\",\"service\":\"notification-worker\",\"metric\":\"error_ratio\",\"reason\":\"See if the worker is encountering a high error ratio that could be retrying or dropping messages.\"},{\"tool\":\"dependency_calls\",\"service\":\"notification-worker\",\"metric\":null,\"reason\":\"Identify downstream services the worker calls and whether any are slow or failing, contributing to the delay.\"}]}"
+   }
+  }
+ },
+ "version": 1
+}

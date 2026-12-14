@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "169b352234ab4c7937421390840868d66bee4463f90aa23cb700dbb33ab19b4e": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 8196,
+    "latency_ms": 6067.225132000032,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 557,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Latency regression in payment-service after deployment\",\n      \"service\": \"payment-service\",\n      \"category\": \"latency_regression\",\n      \"confidence\": 0.9,\n      \"evidence_ids\": [\n        \"f4f46922-d4bb-455e-a534-b93f447644dd\",\n        \"5fab7cab-1aac-40cd-b176-9c55e7fd6065\",\n        \"34da00dc-0e2b-48fb-9897-692235ee1466\"\n      ],\n      \"reasoning\": \"payment-service was deployed at 04:21:37 UTC, and its p95 request latency subsequently spiked up to 4.87s, causing order-service calls to payment-api to timeout or run slowly as seen in the slow traces.\",\n      \"next_checks\": [\n        \"Check payment-service container logs for internal blockages or slow external gateway calls\",\n        \"Review changes introduced in payment-service version 1.0.779\"\n      ]\n    },\n    {\n      \"title\": \"Upstream dependency slowdown impacting order-service\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.8,\n      \"evidence_ids\": [\n        \"04156060-0892-4172-9baf-feab2821946e\",\n        \"5f339949-f01c-4003-96e2-d132a55fcd14\",\n        \"cf6a7172-7d21-434a-8da0-0ae79463abd0\"\n      ],\n      \"reasoning\": \"order-service relies on payment-service via payment-api. When payment-service latency spikes, order-service experiences failed upstream calls and elevated p95 request latencies.\",\n      \"next_checks\": [\n        \"Inspect order-service HTTP client timeout configuration for payment-api calls\",\n        \"Verify network path and DNS resolution between order-service and payment-api\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "e95ac602d4f79fa3deabc4cb00b2dcb20f00784cc3a755a4b87b0d188ab42c33": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 6410,
+    "latency_ms": 2282.4948389999804,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 272,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"Order-service is experiencing high request latencies and error ratios due to slow calls to payment-api, with payment-service showing elevated p95 latency reaching up to 4.8s since the payment-service deployment at 04:21 UTC.\",\n  \"suspect_services\": [\n    \"order-service\",\n    \"payment-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Examine payment-service error logs to understand why request latencies and errors spiked following the 1.0.779 deployment.\"\n    },\n    {\n      \"tool\": \"slow_traces\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Identify which internal operations or external gateway calls are causing slow traces in payment-service.\"\n    },\n    {\n      \"tool\": \"dependency_calls\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Check outbound dependency and gateway call performance from payment-service.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}

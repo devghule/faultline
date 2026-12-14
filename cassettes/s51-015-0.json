@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "6114826079fde20d6b06f54e90429a714191ef1e647fe61cff1cd2de233d039c": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 8203,
+    "latency_ms": 8057.733825000014,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 585,
+    "provider": "gemini",
+    "text": "{\n  \"hypotheses\": [\n    {\n      \"title\": \"Upstream dependency failures from order-service to payment-service\",\n      \"service\": \"order-service\",\n      \"category\": \"upstream_dependency\",\n      \"confidence\": 0.85,\n      \"evidence_ids\": [\n        \"7cd9e60a-6c5d-400c-ba89-389e750c26ec\",\n        \"48664233-0cbb-4dd3-8b19-9c237e7f9468\",\n        \"0b7cc0c8-25b5-459b-9bb5-bd93e95f14d2\",\n        \"c41ef28a-15cd-4dca-8e23-2a2c7cab39b0\"\n      ],\n      \"reasoning\": \"order-service reports failing calls to payment-api along with rising 5xx errors. Although payment-service itself shows zero internal errors and low database latency, tracing shows slow and failing interactions between order-service and payment-service.\",\n      \"next_checks\": [\n        \"Check network logs and HTTP client timeouts configured within order-service for payment-api calls\",\n        \"Inspect payment-service access logs around 03:56 UTC to check if requests from order-service are reaching the application layer or failing at the network boundary\"\n      ]\n    },\n    {\n      \"title\": \"Network latency or intermittent connectivity issue reaching payment-api\",\n      \"service\": \"order-service\",\n      \"category\": \"network\",\n      \"confidence\": 0.6,\n      \"evidence_ids\": [\n        \"7cd9e60a-6c5d-400c-ba89-389e750c26ec\",\n        \"c41ef28a-15cd-4dca-8e23-2a2c7cab39b0\"\n      ],\n      \"reasoning\": \"payment-service metrics are completely normal (0% errors, stable p95 latency), which suggests the service itself is healthy, yet order-service registers high failed upstream call counts and slow request traces.\",\n      \"next_checks\": [\n        \"Check service mesh / DNS resolution for 'payment-api' from order-service pods\",\n        \"Inspect TCP retransmissions or socket timeouts between order-service and payment-service\"\n      ]\n    }\n  ]\n}"
+   }
+  },
+  "c832e6b55cb54c8f8b1c7d6b44c91fd92f8f6904c57edf39e38868402e1febab": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 6543,
+    "latency_ms": 2348.88198800013,
+    "model": "gemini-2.5-flash",
+    "output_tokens": 248,
+    "provider": "gemini",
+    "text": "{\n  \"summary\": \"Order-service is experiencing a high error rate and failing upstream calls to payment-api since around 03:56 UTC. Traces indicate failures and high latency when order-service calls payment-service.\",\n  \"suspect_services\": [\n    \"order-service\",\n    \"payment-service\"\n  ],\n  \"queries\": [\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"order-service\",\n      \"metric\": null,\n      \"reason\": \"Examine order-service error logs to understand the nature of failed calls to payment-api.\"\n    },\n    {\n      \"tool\": \"error_logs\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Check payment-service logs for downstream gateway errors or internal exceptions.\"\n    },\n    {\n      \"tool\": \"slow_traces\",\n      \"service\": \"payment-service\",\n      \"metric\": null,\n      \"reason\": \"Identify bottlenecks or slow external gateway calls within payment-service.\"\n    }\n  ]\n}"
+   }
+  }
+ },
+ "version": 1
+}
