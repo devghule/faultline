@@ -1,0 +1,29 @@
+{
+ "entries": {
+  "1ff42520fd3aedb1a75baee82b02497eef3b217beacc779be98f1903fbcbfe4e": {
+   "purpose": "triage",
+   "response": {
+    "cached": false,
+    "input_tokens": 1101,
+    "latency_ms": 2211.6568299999954,
+    "model": "openai/gpt-oss-120b",
+    "output_tokens": 954,
+    "provider": "groq",
+    "text": "{\"summary\":\"Since 2026-12-04, payment-service has experienced a dramatic increase in 5xx errors, reaching a 48% error ratio and logging 503 failures. No 5xx errors are observed in inventory-service, and there is currently no evidence of failures in order-service. The root cause is unclear and requires further investigation of payment-service behavior and its callers.\",\"suspect_services\":[\"payment-service\",\"order-service\"],\"queries\":[{\"tool\":\"metric_window\",\"service\":\"payment-service\",\"metric\":\"latency_p95\",\"reason\":\"Check if high latency correlates with the surge in 5xx errors\"},{\"tool\":\"error_traces\",\"service\":\"payment-service\",\"metric\":null,\"reason\":\"Identify failing request traces that produce the 5xx responses\"},{\"tool\":\"deploys\",\"service\":\"payment-service\",\"metric\":null,\"reason\":\"Determine whether a recent deployment introduced the regression\"},{\"tool\":\"metric_window\",\"service\":\"order-service\",\"metric\":\"error_ratio\",\"reason\":\"Verify if order-service is also experiencing elevated error rates\"}]}"
+   }
+  },
+  "28e42e215100949e371a551dfaf6e09c3e1446240f9eca0c3766d7d2d63c97a4": {
+   "purpose": "hypothesize",
+   "response": {
+    "cached": false,
+    "input_tokens": 1635,
+    "latency_ms": 2220.656501999997,
+    "model": "openai/gpt-oss-120b",
+    "output_tokens": 962,
+    "provider": "groq",
+    "text": "{\"hypotheses\":[{\"title\":\"payment-service returning 5xx errors\",\"service\":\"payment-service\",\"category\":\"application_errors\",\"confidence\":0.72,\"evidence_ids\":[\"ee60aff0-e555-5e9b-b1a5-12034bd771c2\",\"299c3d31-fc81-5865-9ea1-40030c74057a\"],\"reasoning\":\"Metric window shows payment-service error ratio spiking from 0.2% to 48% and recent logs contain 503 errors. Inventory and order services are healthy, so the failures originate inside payment-service itself. No evidence of downstream latency or cache issues, making an internal application error the most direct explanation.\",\"next_checks\":[\"Inspect the last few minutes of payment-service logs for stack traces or exception messages\",\"Query the deployment history of payment-service for any version change around 2026-12-04T10:00Z\"]},{\"title\":\"payment-service downstream payment gateway failures\",\"service\":\"payment-service\",\"category\":\"upstream_dependency\",\"confidence\":0.48,\"evidence_ids\":[\"ee60aff0-e555-5e9b-b1a5-12034bd771c2\",\"299c3d31-fc81-5865-9ea1-40030c74057a\"],\"reasoning\":\"503 responses often indicate the upstream service (payment-gateway-mock) is unavailable or returning errors. While we lack direct telemetry from the gateway, the symptom pattern (high 5xx in payment-service, healthy internal components) is consistent with an upstream dependency outage.\",\"next_checks\":[\"Check latency and error metrics for the HTTP client calls from payment-service to payment-gateway-mock\",\"Review health checks or alerts from the payment-gateway-mock service\"]},{\"title\":\"recent bad deploy of payment-service causing regressions\",\"service\":\"payment-service\",\"category\":\"bad_deploy\",\"confidence\":0.31,\"evidence_ids\":[\"ee60aff0-e555-5e9b-b1a5-12034bd771c2\"],\"reasoning\":\"A sudden jump in error ratio could be triggered by a new deployment. No deploy evidence is present, so confidence is lower. The hypothesis remains plausible and should be verified.\",\"next_checks\":[\"List the deployments of payment-service in the last hour and compare timestamps with the alert start time\",\"Compare the new version's configuration or code diff for changes that could return 503\"]}]}"
+   }
+  }
+ },
+ "version": 1
+}
