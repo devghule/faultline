@@ -1,6 +1,7 @@
 """HTTP clients for the free providers (ADR 0004). No vendor SDKs."""
 
 import time
+from typing import Any
 
 import httpx
 
@@ -47,6 +48,15 @@ def _raise_for(provider: str, resp: httpx.Response) -> None:
         raise ProviderError(provider, f"HTTP {resp.status_code}")
 
 
+def _body(provider: str, resp: httpx.Response) -> Any:
+    """A 200 whose body is not JSON (an HTML error page, an empty body) is a provider failure:
+    fall back to the next provider instead of crashing the run."""
+    try:
+        return resp.json()
+    except ValueError as exc:
+        raise ProviderError(provider, "response body is not JSON") from exc
+
+
 class GeminiProvider:
     name = "gemini"
 
@@ -82,7 +92,7 @@ class GeminiProvider:
         except httpx.HTTPError as exc:
             raise ProviderError(self.name, f"transport error: {type(exc).__name__}") from exc
         _raise_for(self.name, resp)
-        data = resp.json()
+        data = _body(self.name, resp)
         try:
             parts = data["candidates"][0]["content"]["parts"]
             text = "".join(p.get("text", "") for p in parts)
@@ -128,7 +138,7 @@ class OpenAICompatProvider:
         except httpx.HTTPError as exc:
             raise ProviderError(self.name, f"transport error: {type(exc).__name__}") from exc
         _raise_for(self.name, resp)
-        data = resp.json()
+        data = _body(self.name, resp)
         try:
             text = data["choices"][0]["message"]["content"] or ""
         except (KeyError, IndexError, TypeError) as exc:

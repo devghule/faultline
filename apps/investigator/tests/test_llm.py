@@ -20,7 +20,7 @@ from faultline_investigator.llm.config import LLMSettings, build_providers
 from faultline_investigator.llm.fake import FailingProvider, FakeProvider
 from faultline_investigator.llm.pacing import EXHAUSTED_AFTER, PacedProvider
 from faultline_investigator.llm.providers import GeminiProvider, OpenAICompatProvider
-from faultline_investigator.llm.types import RateLimitedError
+from faultline_investigator.llm.types import ProviderError, RateLimitedError
 
 
 class Answer(BaseModel):
@@ -216,6 +216,16 @@ async def test_client_waits_when_every_provider_is_rate_limited() -> None:
     assert clock.slept == [20]
 
 
+async def test_a_broken_provider_does_not_stop_the_wait_for_a_rate_limited_one() -> None:
+    clock = FakeClock()
+    a = Flaky(limited=1, name="a", retry_after=20)
+    client = LLMClient([FailingProvider("broken"), a], rate_limit_wait_s=120, sleep=clock.sleep)
+    out, resp = await client.structured(req(), Answer)
+    assert out.value == 4
+    assert resp.provider == "a"
+    assert clock.slept == [20]
+
+
 async def test_client_does_not_wait_by_default_or_for_other_errors() -> None:
     clock = FakeClock()
     client = LLMClient([Flaky(limited=1)], sleep=clock.sleep)
@@ -245,3 +255,19 @@ async def test_retry_after_is_read_from_429s() -> None:
             await GeminiProvider("k", "g", http).complete(req())
     assert compat.value.retry_after == 12
     assert gemini.value.retry_after == 41
+
+
+@respx.mock
+async def test_a_non_json_body_is_a_retryable_provider_error() -> None:
+    respx.post("https://openrouter.example/v1/chat/completions").mock(
+        return_value=httpx.Response(200, text="<html>upstream error</html>")
+    )
+    respx.post("https://generativelanguage.googleapis.com/v1beta/models/g:generateContent").mock(
+        return_value=httpx.Response(200, text="")
+    )
+    async with httpx.AsyncClient() as http:
+        compat = OpenAICompatProvider("openrouter", "https://openrouter.example/v1", "k", "m", http)
+        for provider in (compat, GeminiProvider("key", "g", http)):
+            with pytest.raises(ProviderError) as err:
+                await provider.complete(req())
+            assert err.value.retryable

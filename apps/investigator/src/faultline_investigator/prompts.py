@@ -49,6 +49,29 @@ Rules for queries (at most 4, only for services listed in allowed_services):
 
 _CATEGORIES = ", ".join(c.value for c in Category)
 
+# What each category means, in terms of what the evidence shows. Without these the model
+# guessed between near neighbours (application_errors vs upstream_dependency, latency_regression
+# vs cache_failure) and lost points it had the service right for.
+CATEGORY_GUIDE = """Categories (pick the one the evidence shows, not one that could explain it):
+- application_errors: the service itself returns 5xx or logs exceptions while its own
+  database, cache and the services it calls look healthy.
+- latency_regression: the service's own responses got slower while its database, cache and
+  dependency calls stay fast.
+- database_slow_queries: the service's database operation latency rose.
+- connection_pool_exhaustion: database pool usage is at its limit or requests wait for a
+  connection.
+- upstream_dependency: calls to a service or external API it depends on are slow, time out
+  or fail (dependency calls, upstream failure metrics or traces show it).
+- bad_deploy: errors or latency start right after a new version of the service was deployed.
+- cache_failure: cache calls fail or the logs show cache errors; not merely inferred from
+  latency.
+- capacity: load beyond what the service can handle, with no defect.
+- queue_backlog: a queue's consumer falls behind and messages pile up.
+- resource_exhaustion: memory or CPU of a service grows until it degrades or restarts.
+- network: calls between two services fail or slow down while the callee itself looks healthy.
+- crash_restart: the process crashes or restarts repeatedly.
+- other: none of the above."""
+
 HYPOTHESIZE_SYSTEM = f"""You are Faultline's root-cause analyst for a microservice system.
 Rank the most likely root causes of the incident.
 
@@ -71,7 +94,9 @@ Rules:
 - Prefer the service where the problem starts, not services that only see its symptoms
   (a caller timing out on a slow dependency is a symptom; the dependency is the cause).
 - A deploy shortly before the first alert is a strong signal, but only if the metrics agree.
-- Use "network" when calls fail between two services while the callee itself looks healthy."""
+- Use "network" when calls fail between two services while the callee itself looks healthy.
+
+{CATEGORY_GUIDE}"""
 
 
 def _escape(text: str) -> str:
