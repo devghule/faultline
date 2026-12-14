@@ -216,6 +216,16 @@ async def test_client_waits_when_every_provider_is_rate_limited() -> None:
     assert clock.slept == [20]
 
 
+async def test_a_broken_provider_does_not_stop_the_wait_for_a_rate_limited_one() -> None:
+    clock = FakeClock()
+    a = Flaky(limited=1, name="a", retry_after=20)
+    client = LLMClient([FailingProvider("broken"), a], rate_limit_wait_s=120, sleep=clock.sleep)
+    out, resp = await client.structured(req(), Answer)
+    assert out.value == 4
+    assert resp.provider == "a"
+    assert clock.slept == [20]
+
+
 async def test_client_does_not_wait_by_default_or_for_other_errors() -> None:
     clock = FakeClock()
     client = LLMClient([Flaky(limited=1)], sleep=clock.sleep)

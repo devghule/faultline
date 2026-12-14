@@ -38,10 +38,15 @@ class AllProvidersFailedError(Exception):
 
 
 def _all_rate_limited(errors: list[ProviderError | str]) -> float | None:
-    """Soonest retry when every failure was a rate limit, else None."""
-    if not errors or not all(isinstance(e, RateLimitedError) for e in errors):
+    """Soonest retry when at least one provider was only rate limited, else None.
+
+    A provider that is broken (bad model id, malformed body) must not stop the others from
+    being waited for: before, one such provider made every rate-limit wait give up at once.
+    """
+    limited = [e for e in errors if isinstance(e, RateLimitedError)]
+    if not limited:
         return None
-    hints = [e.retry_after for e in errors if isinstance(e, RateLimitedError)]
+    hints = [e.retry_after for e in limited]
     known = [h for h in hints if h is not None]
     return min(known) if known else 0.0
 
