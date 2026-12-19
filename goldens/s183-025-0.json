@@ -1,0 +1,1269 @@
+{
+ "name": "s183-025-0",
+ "fault": "pool_exhaustion",
+ "source": "captured",
+ "description": "decoy_deploy: pool_exhaustion on payment-service {\"connections\": 13}",
+ "expected": {
+  "services": [
+   "payment-service"
+  ],
+  "categories": [
+   "connection_pool_exhaustion"
+  ],
+  "forbidden_services": [
+   "inventory-service"
+  ]
+ },
+ "context": {
+  "id": "cc256345-ee77-4c2d-9589-106fb6eee21d",
+  "title": "DBPoolSaturated on payment-service",
+  "services": [
+   "payment-service",
+   "order-service"
+  ],
+  "related_services": [
+   "inventory-service",
+   "notification-worker",
+   "user"
+  ],
+  "alerts": [
+   {
+    "name": "DBPoolSaturated",
+    "service": "payment-service",
+    "status": "firing",
+    "summary": "target/payment-service: requests are waiting for a database connection",
+    "starts_at": "2026-12-19T03:32:23.423000+00:00"
+   },
+   {
+    "name": "HighErrorRate",
+    "service": "payment-service",
+    "status": "firing",
+    "summary": "target/payment-service: 75.95% of requests fail with 5xx",
+    "starts_at": "2026-12-19T03:32:36.965000+00:00"
+   },
+   {
+    "name": "HighErrorRate",
+    "service": "order-service",
+    "status": "firing",
+    "summary": "target/order-service: 63.41% of requests fail with 5xx",
+    "starts_at": "2026-12-19T03:32:36.965000+00:00"
+   },
+   {
+    "name": "UpstreamCallsFailing",
+    "service": "order-service",
+    "status": "firing",
+    "summary": "target/order-service: 76.55% of calls to payment-api fail",
+    "starts_at": "2026-12-19T03:32:38.423000+00:00"
+   }
+  ],
+  "evidence": [
+   {
+    "id": "689d9194-0307-44bd-b480-4aba0c699442",
+    "kind": "log_sample",
+    "service": "payment-service",
+    "title": "payment-service: recent error/warning logs",
+    "summary": "timeout exceeded when trying to connect\ntimeout exceeded when trying to connect\ntimeout exceeded when trying to connect\ntimeout exceeded when trying to connect\ntimeout exceeded when trying to connect\ntimeout exceeded when trying to connect\ntimeout exceeded when trying to connect\ntimeout exceeded when trying to connect"
+   },
+   {
+    "id": "30f3e686-e3bb-498f-a946-a5d22b49400e",
+    "kind": "trace_sample",
+    "service": "payment-service",
+    "title": "payment-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2031}"
+   },
+   {
+    "id": "b9f7cea5-8bb8-4073-9c6a-4eff102ec0e3",
+    "kind": "trace_sample",
+    "service": "payment-service",
+    "title": "payment-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2017}"
+   },
+   {
+    "id": "6df23323-d21f-4448-856d-97cdc08f229d",
+    "kind": "metric_window",
+    "service": "payment-service",
+    "title": "payment-service: 5xx error ratio",
+    "summary": "summary={\"max\": 1.0, \"min\": 0.5127620739917769, \"last\": 1.0, \"unit\": \"ratio\", \"changed\": true, \"recent_mean\": 0.8827763011797909, \"baseline_mean\": 0.0} samples=[0.5128, 0.6667, 1.0, 1.0, 1.0, 1.0, 1.0]"
+   },
+   {
+    "id": "19f78c57-1d37-4a55-94dc-4ae1dfba08c5",
+    "kind": "metric_window",
+    "service": "payment-service",
+    "title": "payment-service: p95 database operation latency",
+    "summary": "summary={\"max\": 0.06166666666666674, \"min\": 0.0032857142857142837, \"last\": 0.03919999999999998, \"unit\": \"seconds\", \"changed\": false} samples=[0.0341, 0.0481, 0.05, 0.0047, 0.0046, 0.0044, 0.0039, 0.0048, 0.01, 0.026, 0.0047, 0.01]"
+   },
+   {
+    "id": "281f8b59-bcc6-4c1f-a2b2-734a1b0c0c62",
+    "kind": "trace_sample",
+    "service": "payment-service",
+    "title": "payment-service: error trace POST /orders",
+    "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2040}"
+   },
+   {
+    "id": "69fefdfe-200e-4e54-b501-cb7c9d458079",
+    "kind": "metric_window",
+    "service": "payment-service",
+    "title": "payment-service: request rate",
+    "summary": "summary={\"max\": 2.0599588008239835, \"min\": 1.3800222222222223, \"last\": 1.999920003199872, \"unit\": \"req/s\", \"changed\": false} samples=[1.94, 1.98, 2.06, 2.0, 1.9999, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 1.9999]"
+   },
+   {
+    "id": "9e8480b3-d00b-46e6-bb2b-b2093ca213e9",
+    "kind": "metric_window",
+    "service": "order-service",
+    "title": "order-service: p95 database operation latency",
+    "summary": "summary={\"max\": 0.004294736842105278, \"min\": 0.000969595709570957, \"last\": 0.002663157894736837, \"unit\": \"seconds\", \"changed\": false} samples=[0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.0032]"
+   },
+   {
+    "id": "825c7dbe-fc99-47cc-af5d-8a45b41a8784",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: error trace POST /orders",
+    "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1271}"
+   },
+   {
+    "id": "42302486-9b2b-4cb0-babb-7389b7ddf964",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: error trace POST /orders",
+    "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 3255}"
+   },
+   {
+    "id": "9df9e91d-aa63-4c4f-8882-7ba661f0106e",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: error trace POST /orders",
+    "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1277}"
+   },
+   {
+    "id": "0b374521-1090-4645-b98f-36a8f6954bc2",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: error trace POST /orders",
+    "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1150}"
+   },
+   {
+    "id": "8d2072dc-af88-408c-91c6-87dafdbf98a1",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: error trace POST /orders",
+    "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1249}"
+   },
+   {
+    "id": "f02b0c42-9ef9-412e-bbe5-44af0b3b2f3e",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1556}"
+   },
+   {
+    "id": "d4c047eb-3e80-4995-964a-154b121cfb59",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1585}"
+   },
+   {
+    "id": "b129adc8-b46a-4f44-aba3-7c43fa3663bc",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1508}"
+   },
+   {
+    "id": "872edb3b-b7b9-40cf-924b-650b9d977f39",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1811}"
+   },
+   {
+    "id": "0b2c2928-683b-4465-8115-c58fc39bd126",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1739}"
+   },
+   {
+    "id": "5cb6973b-f649-496e-959b-ff3ff01da818",
+    "kind": "metric_window",
+    "service": "inventory-service",
+    "title": "inventory-service: 5xx error ratio",
+    "summary": "summary={\"max\": 0.0, \"min\": 0.0, \"last\": 0.0, \"unit\": \"ratio\", \"changed\": false} samples=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]"
+   },
+   {
+    "id": "e471f21d-1c11-445a-bc85-4f73297971db",
+    "kind": "metric_window",
+    "service": "inventory-service",
+    "title": "inventory-service: p95 request latency",
+    "summary": "summary={\"max\": 2.425, \"min\": 0.00487063492063492, \"last\": 0.009834677419354836, \"unit\": \"seconds\", \"changed\": false} samples=[2.2729, 2.425, 2.3875, 0.0049, 0.005, 0.005, 0.0063, 0.0065, 0.0096, 0.0049, 0.0054, 0.015]"
+   },
+   {
+    "id": "9f285756-97ab-404f-bc0a-e8053bac4959",
+    "kind": "metric_window",
+    "service": "inventory-service",
+    "title": "inventory-service: request rate",
+    "summary": "summary={\"max\": 8.419831603367932, \"min\": 5.1859426907991955, \"last\": 8.419831603367932, \"unit\": \"req/s\", \"changed\": false} samples=[6.36, 6.3799, 6.6599, 6.4199, 6.3999, 6.4197, 6.4599, 6.5, 6.46, 6.4, 6.4201, 6.5199]"
+   },
+   {
+    "id": "477effbe-564e-422a-aa79-858f45f8af8a",
+    "kind": "metric_window",
+    "service": "inventory-service",
+    "title": "inventory-service: p95 database operation latency",
+    "summary": "summary={\"max\": 0.003056410256410238, \"min\": 0.0009628245067497403, \"last\": 0.0019274725274725248, \"unit\": \"seconds\", \"changed\": false} samples=[0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001]"
+   },
+   {
+    "id": "1bfa9b20-84d2-4882-b5d4-8c16910e2eff",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: error trace POST /orders",
+    "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 8}"
+   },
+   {
+    "id": "01016c43-8a26-45ef-aea1-7c557a13c31a",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: error trace POST /orders",
+    "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 6}"
+   },
+   {
+    "id": "7fd7ac8d-d32c-43f8-9ac3-bf371e0fe76d",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: error trace POST /orders",
+    "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 6}"
+   },
+   {
+    "id": "5bb0d27f-838a-4bff-b475-bc51ab716e89",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: error trace POST /orders",
+    "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 6}"
+   },
+   {
+    "id": "6e443c93-7cff-4855-bc87-89eb24843248",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: error trace POST /orders",
+    "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 7}"
+   },
+   {
+    "id": "a22edf51-9d29-4104-baa1-15b50d920207",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1507}"
+   },
+   {
+    "id": "f1f88aa8-aec2-4f17-9d4e-feff6d5db255",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1495}"
+   },
+   {
+    "id": "14ebb0e3-0964-4699-a856-7113c60082cf",
+    "kind": "trace_sample",
+    "service": "inventory-service",
+    "title": "inventory-service: slow trace GET /items/:sku",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"inventory-service\", \"root_name\": \"GET /items/:sku\", \"duration_ms\": 1106}"
+   },
+   {
+    "id": "fda75a4a-f44a-4ba8-bdbe-93d778053187",
+    "kind": "trace_sample",
+    "service": "inventory-service",
+    "title": "inventory-service: slow trace GET /items/:sku",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"inventory-service\", \"root_name\": \"GET /items/:sku\", \"duration_ms\": 1125}"
+   },
+   {
+    "id": "0274ef57-eaee-4060-8e13-6d0e01cb4f39",
+    "kind": "trace_sample",
+    "service": "inventory-service",
+    "title": "inventory-service: slow trace GET /items",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"inventory-service\", \"root_name\": \"GET /items\", \"duration_ms\": 1197}"
+   },
+   {
+    "id": "75968d09-f612-4963-9c47-460feff8706a",
+    "kind": "deploy",
+    "service": "inventory-service",
+    "title": "Deployed inventory-service 1.0.710 \u2192 1.0.713",
+    "summary": "{\"at\": \"2026-12-19T03:31:47+00:00\", \"version\": \"1.0.713\", \"text\": \"Deployed inventory-service 1.0.710 \\u2192 1.0.713\"}"
+   },
+   {
+    "id": "18db718c-619f-4f6b-a4c9-cbc7a7d7f18e",
+    "kind": "metric_window",
+    "service": "order-service",
+    "title": "order-service: 5xx error ratio",
+    "summary": "summary={\"max\": 0.8869565217391305, \"min\": 0.0, \"last\": 0.8333333333333334, \"unit\": \"ratio\", \"changed\": true, \"recent_mean\": 0.2307440418452115, \"baseline_mean\": 0.0} samples=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]"
+   },
+   {
+    "id": "33c3b6ab-662b-420f-83b9-1daa725f8242",
+    "kind": "metric_window",
+    "service": "order-service",
+    "title": "order-service: p95 request latency",
+    "summary": "summary={\"max\": 2.4468446601941745, \"min\": 0.23535714285714285, \"last\": 2.4099999999999997, \"unit\": \"seconds\", \"changed\": false} samples=[1.9969, 2.4033, 2.4089, 0.2399, 0.2435, 0.239, 0.2366, 0.2472, 0.2371, 0.2414, 0.2389, 0.242]"
+   },
+   {
+    "id": "9c389760-0410-4380-b093-8d5de7d735a0",
+    "kind": "metric_window",
+    "service": "order-service",
+    "title": "order-service: request rate",
+    "summary": "summary={\"max\": 3.5598576056957723, \"min\": 2.2999080036798527, \"last\": 2.399856008639482, \"unit\": \"req/s\", \"changed\": false} samples=[3.22, 3.1599, 3.2399, 3.2799, 3.4799, 3.36, 3.3199, 3.3999, 3.3597, 3.5199, 3.3999, 3.4]"
+   },
+   {
+    "id": "fa423a86-617a-43ff-bef3-4869a9cada5c",
+    "kind": "metric_window",
+    "service": "order-service",
+    "title": "order-service: failed upstream calls",
+    "summary": "summary={\"max\": 3.1411917940864456, \"min\": 0.0, \"last\": 1.9998800071995682, \"unit\": \"calls/s\", \"changed\": true, \"recent_mean\": 0.6784709589709143, \"baseline_mean\": 0.0018603907010230922} samples=[0.0, 0.0, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]"
+   },
+   {
+    "id": "6b3b6984-4122-4913-b3d2-c96ca9e8f5e1",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1480}"
+   },
+   {
+    "id": "2ae620fa-2c08-4714-8c89-12fa3fd96d0d",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1326}"
+   },
+   {
+    "id": "d564c3fa-2abd-4099-a177-7f4fc5a8704f",
+    "kind": "trace_sample",
+    "service": "order-service",
+    "title": "order-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2755}"
+   },
+   {
+    "id": "d25cee26-b342-44e7-897c-26537772c7f9",
+    "kind": "deploy",
+    "service": "order-service",
+    "title": "Deployed order-service 1.1.8 \u2192 1.0.711",
+    "summary": "{\"at\": \"2026-12-19T02:43:10+00:00\", \"version\": \"1.0.711\", \"text\": \"Deployed order-service 1.1.8 \\u2192 1.0.711\"}"
+   },
+   {
+    "id": "41123751-ee6a-46ae-ac25-e38dc9c71bf8",
+    "kind": "deploy",
+    "service": "order-service",
+    "title": "Deployed order-service 1.0.0 \u2192 1.1.8",
+    "summary": "{\"at\": \"2026-12-19T02:41:13+00:00\", \"version\": \"1.1.8\", \"text\": \"Deployed order-service 1.0.0 \\u2192 1.1.8\"}"
+   },
+   {
+    "id": "99e46c40-e158-4b32-81d7-53e2a01e6191",
+    "kind": "metric_window",
+    "service": "payment-service",
+    "title": "payment-service: p95 request latency",
+    "summary": "summary={\"max\": 2.425, \"min\": 0.23611111111111108, \"last\": 2.425, \"unit\": \"seconds\", \"changed\": true, \"recent_mean\": 0.9990993201137147, \"baseline_mean\": 0.2412373380625418} samples=[0.2377, 0.2475, 0.241, 0.2413, 0.2426, 0.2381, 0.2397, 0.2432, 0.2381, 0.2398, 0.2386, 0.2415]"
+   },
+   {
+    "id": "18d9208d-c22c-4796-b996-53707a8b0f6a",
+    "kind": "trace_sample",
+    "service": "payment-service",
+    "title": "payment-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2177}"
+   },
+   {
+    "id": "fe71d9c8-b01b-4520-a98a-27f3d8b28886",
+    "kind": "trace_sample",
+    "service": "payment-service",
+    "title": "payment-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2039}"
+   },
+   {
+    "id": "2c7c15f7-ea77-4bfc-9973-1832666b2846",
+    "kind": "trace_sample",
+    "service": "payment-service",
+    "title": "payment-service: slow trace POST /orders",
+    "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 973}"
+   },
+   {
+    "id": "af345db3-b54f-4d64-a222-ded6b5958da4",
+    "kind": "deploy",
+    "service": "payment-service",
+    "title": "Deployed payment-service 1.0.0 \u2192 1.0.712",
+    "summary": "{\"at\": \"2026-12-19T02:57:49+00:00\", \"version\": \"1.0.712\", \"text\": \"Deployed payment-service 1.0.0 \\u2192 1.0.712\"}"
+   }
+  ],
+  "timeline": [
+   "2026-12-19T02:41:13+00:00 deploy Deployed order-service 1.0.0 \u2192 1.1.8",
+   "2026-12-19T02:43:10+00:00 deploy Deployed order-service 1.1.8 \u2192 1.0.711",
+   "2026-12-19T02:57:49+00:00 deploy Deployed payment-service 1.0.0 \u2192 1.0.712",
+   "2026-12-19T03:31:23.423000+00:00 metric_change order-service: 5xx error ratio rose from 0 to 0.189 ratio",
+   "2026-12-19T03:31:38.423000+00:00 metric_change payment-service: 5xx error ratio rose from 0 to 0.795 ratio",
+   "2026-12-19T03:31:38.423000+00:00 metric_change payment-service: p95 request latency rose from 0.241 to 0.672 seconds",
+   "2026-12-19T03:31:38.423000+00:00 metric_change order-service: failed upstream calls rose from 0.0019 to 0.578 calls/s",
+   "2026-12-19T03:31:47+00:00 deploy Deployed inventory-service 1.0.710 \u2192 1.0.713",
+   "2026-12-19T03:32:23.423000+00:00 status_change Incident opened",
+   "2026-12-19T03:32:23.423000+00:00 alert_firing target/payment-service: requests are waiting for a database connection",
+   "2026-12-19T03:32:36.965000+00:00 alert_firing target/payment-service: 75.95% of requests fail with 5xx",
+   "2026-12-19T03:32:36.965000+00:00 alert_firing target/order-service: 63.41% of requests fail with 5xx",
+   "2026-12-19T03:32:38.423000+00:00 alert_firing target/order-service: 76.55% of calls to payment-api fail",
+   "2026-12-19T03:32:42.334329+00:00 investigation Investigation succeeded: Database connection pool exhaustion on payment-service",
+   "2026-12-19T03:32:55.647134+00:00 investigation Investigation succeeded: Database connection pool exhaustion on payment-service"
+  ],
+  "similar": []
+ },
+ "tool_results": [
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "inventory-service",
+    "metric": "error_ratio",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "5cb6973b-f649-496e-959b-ff3ff01da818",
+     "kind": "metric_window",
+     "service": "inventory-service",
+     "title": "inventory-service: 5xx error ratio",
+     "summary": "summary={\"max\": 0.0, \"min\": 0.0, \"last\": 0.0, \"unit\": \"ratio\", \"changed\": false} samples=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "inventory-service",
+    "metric": "latency_p95",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "e471f21d-1c11-445a-bc85-4f73297971db",
+     "kind": "metric_window",
+     "service": "inventory-service",
+     "title": "inventory-service: p95 request latency",
+     "summary": "summary={\"max\": 2.425, \"min\": 0.00487063492063492, \"last\": 0.009834677419354836, \"unit\": \"seconds\", \"changed\": false} samples=[2.2729, 2.425, 2.3875, 0.0049, 0.005, 0.005, 0.0063, 0.0065, 0.0096, 0.0049, 0.0054, 0.015]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "inventory-service",
+    "metric": "throughput",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "9f285756-97ab-404f-bc0a-e8053bac4959",
+     "kind": "metric_window",
+     "service": "inventory-service",
+     "title": "inventory-service: request rate",
+     "summary": "summary={\"max\": 8.419831603367932, \"min\": 5.1859426907991955, \"last\": 8.419831603367932, \"unit\": \"req/s\", \"changed\": false} samples=[6.36, 6.3799, 6.6599, 6.4199, 6.3999, 6.4197, 6.4599, 6.5, 6.46, 6.4, 6.4201, 6.5199]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "inventory-service",
+    "metric": "db_latency_p95",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "477effbe-564e-422a-aa79-858f45f8af8a",
+     "kind": "metric_window",
+     "service": "inventory-service",
+     "title": "inventory-service: p95 database operation latency",
+     "summary": "summary={\"max\": 0.003056410256410238, \"min\": 0.0009628245067497403, \"last\": 0.0019274725274725248, \"unit\": \"seconds\", \"changed\": false} samples=[0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "inventory-service",
+    "metric": "upstream_failures",
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "inventory-service",
+    "metric": "db_pool_usage",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "af33d85e-8e2f-4874-b920-5c61c3ab56cf",
+     "kind": "metric_window",
+     "service": "inventory-service",
+     "title": "inventory-service: DB connection pool usage",
+     "summary": "summary={\"max\": 0.3, \"min\": 0.2, \"last\": 0.2, \"unit\": \"ratio\", \"changed\": false} samples=[0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "error_logs",
+    "service": "inventory-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "error_traces",
+    "service": "inventory-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "slow_traces",
+    "service": "inventory-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "2ae620fa-2c08-4714-8c89-12fa3fd96d0d",
+     "kind": "trace_sample",
+     "service": "order-service",
+     "title": "inventory-service: slow trace POST /orders",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1326}"
+    },
+    {
+     "id": "14ebb0e3-0964-4699-a856-7113c60082cf",
+     "kind": "trace_sample",
+     "service": "inventory-service",
+     "title": "inventory-service: slow trace GET /items/:sku",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"inventory-service\", \"root_name\": \"GET /items/:sku\", \"duration_ms\": 1106}"
+    },
+    {
+     "id": "d564c3fa-2abd-4099-a177-7f4fc5a8704f",
+     "kind": "trace_sample",
+     "service": "order-service",
+     "title": "inventory-service: slow trace POST /orders",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2755}"
+    },
+    {
+     "id": "fda75a4a-f44a-4ba8-bdbe-93d778053187",
+     "kind": "trace_sample",
+     "service": "inventory-service",
+     "title": "inventory-service: slow trace GET /items/:sku",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"inventory-service\", \"root_name\": \"GET /items/:sku\", \"duration_ms\": 1125}"
+    },
+    {
+     "id": "0274ef57-eaee-4060-8e13-6d0e01cb4f39",
+     "kind": "trace_sample",
+     "service": "inventory-service",
+     "title": "inventory-service: slow trace GET /items",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"inventory-service\", \"root_name\": \"GET /items\", \"duration_ms\": 1197}"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "deploys",
+    "service": "inventory-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "75968d09-f612-4963-9c47-460feff8706a",
+     "kind": "deploy",
+     "service": "inventory-service",
+     "title": "Deployed inventory-service 1.0.710 \u2192 1.0.713",
+     "summary": "{\"at\": \"2026-12-19T03:31:47+00:00\", \"version\": \"1.0.713\", \"text\": \"Deployed inventory-service 1.0.710 \\u2192 1.0.713\"}"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "dependency_calls",
+    "service": "inventory-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "notification-worker",
+    "metric": "error_ratio",
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "notification-worker",
+    "metric": "latency_p95",
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "notification-worker",
+    "metric": "throughput",
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "notification-worker",
+    "metric": "db_latency_p95",
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "notification-worker",
+    "metric": "upstream_failures",
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "notification-worker",
+    "metric": "db_pool_usage",
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "error_logs",
+    "service": "notification-worker",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "error_traces",
+    "service": "notification-worker",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "slow_traces",
+    "service": "notification-worker",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "deploys",
+    "service": "notification-worker",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "dependency_calls",
+    "service": "notification-worker",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "order-service",
+    "metric": "error_ratio",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "18db718c-619f-4f6b-a4c9-cbc7a7d7f18e",
+     "kind": "metric_window",
+     "service": "order-service",
+     "title": "order-service: 5xx error ratio",
+     "summary": "summary={\"max\": 0.8869565217391305, \"min\": 0.0, \"last\": 0.8333333333333334, \"unit\": \"ratio\", \"changed\": true, \"recent_mean\": 0.2307440418452115, \"baseline_mean\": 0.0} samples=[0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "order-service",
+    "metric": "latency_p95",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "33c3b6ab-662b-420f-83b9-1daa725f8242",
+     "kind": "metric_window",
+     "service": "order-service",
+     "title": "order-service: p95 request latency",
+     "summary": "summary={\"max\": 2.4468446601941745, \"min\": 0.23535714285714285, \"last\": 2.4099999999999997, \"unit\": \"seconds\", \"changed\": false} samples=[1.9969, 2.4033, 2.4089, 0.2399, 0.2435, 0.239, 0.2366, 0.2472, 0.2371, 0.2414, 0.2389, 0.242]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "order-service",
+    "metric": "throughput",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "9c389760-0410-4380-b093-8d5de7d735a0",
+     "kind": "metric_window",
+     "service": "order-service",
+     "title": "order-service: request rate",
+     "summary": "summary={\"max\": 3.5598576056957723, \"min\": 2.2999080036798527, \"last\": 2.399856008639482, \"unit\": \"req/s\", \"changed\": false} samples=[3.22, 3.1599, 3.2399, 3.2799, 3.4799, 3.36, 3.3199, 3.3999, 3.3597, 3.5199, 3.3999, 3.4]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "order-service",
+    "metric": "db_latency_p95",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "9e8480b3-d00b-46e6-bb2b-b2093ca213e9",
+     "kind": "metric_window",
+     "service": "order-service",
+     "title": "order-service: p95 database operation latency",
+     "summary": "summary={\"max\": 0.004294736842105278, \"min\": 0.000969595709570957, \"last\": 0.002663157894736837, \"unit\": \"seconds\", \"changed\": false} samples=[0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.001, 0.0032]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "order-service",
+    "metric": "upstream_failures",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "fa423a86-617a-43ff-bef3-4869a9cada5c",
+     "kind": "metric_window",
+     "service": "order-service",
+     "title": "order-service: failed upstream calls",
+     "summary": "summary={\"max\": 3.1411917940864456, \"min\": 0.0, \"last\": 1.9998800071995682, \"unit\": \"calls/s\", \"changed\": true, \"recent_mean\": 0.6784709589709143, \"baseline_mean\": 0.0018603907010230922} samples=[0.0, 0.0, 0.02, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "order-service",
+    "metric": "db_pool_usage",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "d9525469-5bfb-4204-b7e9-def2fe9582c8",
+     "kind": "metric_window",
+     "service": "order-service",
+     "title": "order-service: DB connection pool usage",
+     "summary": "summary={\"max\": 0.3, \"min\": 0.1, \"last\": 0.1, \"unit\": \"ratio\", \"changed\": false} samples=[0.2, 0.3, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "error_logs",
+    "service": "order-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "error_traces",
+    "service": "order-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "1bfa9b20-84d2-4882-b5d4-8c16910e2eff",
+     "kind": "trace_sample",
+     "service": "order-service",
+     "title": "order-service: error trace POST /orders",
+     "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 8}"
+    },
+    {
+     "id": "01016c43-8a26-45ef-aea1-7c557a13c31a",
+     "kind": "trace_sample",
+     "service": "order-service",
+     "title": "order-service: error trace POST /orders",
+     "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 6}"
+    },
+    {
+     "id": "7fd7ac8d-d32c-43f8-9ac3-bf371e0fe76d",
+     "kind": "trace_sample",
+     "service": "order-service",
+     "title": "order-service: error trace POST /orders",
+     "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 6}"
+    },
+    {
+     "id": "5bb0d27f-838a-4bff-b475-bc51ab716e89",
+     "kind": "trace_sample",
+     "service": "order-service",
+     "title": "order-service: error trace POST /orders",
+     "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 6}"
+    },
+    {
+     "id": "6e443c93-7cff-4855-bc87-89eb24843248",
+     "kind": "trace_sample",
+     "service": "order-service",
+     "title": "order-service: error trace POST /orders",
+     "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 7}"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "slow_traces",
+    "service": "order-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "a22edf51-9d29-4104-baa1-15b50d920207",
+     "kind": "trace_sample",
+     "service": "order-service",
+     "title": "order-service: slow trace POST /orders",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1507}"
+    },
+    {
+     "id": "f1f88aa8-aec2-4f17-9d4e-feff6d5db255",
+     "kind": "trace_sample",
+     "service": "order-service",
+     "title": "order-service: slow trace POST /orders",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1495}"
+    },
+    {
+     "id": "6b3b6984-4122-4913-b3d2-c96ca9e8f5e1",
+     "kind": "trace_sample",
+     "service": "order-service",
+     "title": "order-service: slow trace POST /orders",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1480}"
+    },
+    {
+     "id": "2ae620fa-2c08-4714-8c89-12fa3fd96d0d",
+     "kind": "trace_sample",
+     "service": "order-service",
+     "title": "order-service: slow trace POST /orders",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 1326}"
+    },
+    {
+     "id": "d564c3fa-2abd-4099-a177-7f4fc5a8704f",
+     "kind": "trace_sample",
+     "service": "order-service",
+     "title": "order-service: slow trace POST /orders",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2755}"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "deploys",
+    "service": "order-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "d25cee26-b342-44e7-897c-26537772c7f9",
+     "kind": "deploy",
+     "service": "order-service",
+     "title": "Deployed order-service 1.1.8 \u2192 1.0.711",
+     "summary": "{\"at\": \"2026-12-19T02:43:10+00:00\", \"version\": \"1.0.711\", \"text\": \"Deployed order-service 1.1.8 \\u2192 1.0.711\"}"
+    },
+    {
+     "id": "41123751-ee6a-46ae-ac25-e38dc9c71bf8",
+     "kind": "deploy",
+     "service": "order-service",
+     "title": "Deployed order-service 1.0.0 \u2192 1.1.8",
+     "summary": "{\"at\": \"2026-12-19T02:41:13+00:00\", \"version\": \"1.1.8\", \"text\": \"Deployed order-service 1.0.0 \\u2192 1.1.8\"}"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "dependency_calls",
+    "service": "order-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "e6d5d34c-1135-4d5f-8b3e-197631a88b25",
+     "kind": "metric_window",
+     "service": "order-service",
+     "title": "order-service: calls to its dependencies",
+     "summary": "[{\"rps\": 3.107, \"p95_s\": 0.0194, \"server\": \"inventory-service\", \"fail_ratio\": 0.069}, {\"rps\": 1.8808, \"p95_s\": 2.2989, \"server\": \"payment-api\", \"fail_ratio\": 0.373}]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "payment-service",
+    "metric": "error_ratio",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "6df23323-d21f-4448-856d-97cdc08f229d",
+     "kind": "metric_window",
+     "service": "payment-service",
+     "title": "payment-service: 5xx error ratio",
+     "summary": "summary={\"max\": 1.0, \"min\": 0.5127620739917769, \"last\": 1.0, \"unit\": \"ratio\", \"changed\": true, \"recent_mean\": 0.8827763011797909, \"baseline_mean\": 0.0} samples=[0.5128, 0.6667, 1.0, 1.0, 1.0, 1.0, 1.0]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "payment-service",
+    "metric": "latency_p95",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "99e46c40-e158-4b32-81d7-53e2a01e6191",
+     "kind": "metric_window",
+     "service": "payment-service",
+     "title": "payment-service: p95 request latency",
+     "summary": "summary={\"max\": 2.425, \"min\": 0.23611111111111108, \"last\": 2.425, \"unit\": \"seconds\", \"changed\": true, \"recent_mean\": 0.9990993201137147, \"baseline_mean\": 0.2412373380625418} samples=[0.2377, 0.2475, 0.241, 0.2413, 0.2426, 0.2381, 0.2397, 0.2432, 0.2381, 0.2398, 0.2386, 0.2415]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "payment-service",
+    "metric": "throughput",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "69fefdfe-200e-4e54-b501-cb7c9d458079",
+     "kind": "metric_window",
+     "service": "payment-service",
+     "title": "payment-service: request rate",
+     "summary": "summary={\"max\": 2.0599588008239835, \"min\": 1.3800222222222223, \"last\": 1.999920003199872, \"unit\": \"req/s\", \"changed\": false} samples=[1.94, 1.98, 2.06, 2.0, 1.9999, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 1.9999]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "payment-service",
+    "metric": "db_latency_p95",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "19f78c57-1d37-4a55-94dc-4ae1dfba08c5",
+     "kind": "metric_window",
+     "service": "payment-service",
+     "title": "payment-service: p95 database operation latency",
+     "summary": "summary={\"max\": 0.06166666666666674, \"min\": 0.0032857142857142837, \"last\": 0.03919999999999998, \"unit\": \"seconds\", \"changed\": false} samples=[0.0341, 0.0481, 0.05, 0.0047, 0.0046, 0.0044, 0.0039, 0.0048, 0.01, 0.026, 0.0047, 0.01]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "payment-service",
+    "metric": "upstream_failures",
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "payment-service",
+    "metric": "db_pool_usage",
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "cfd65586-767b-43d4-957c-9c49e5fbe3bd",
+     "kind": "metric_window",
+     "service": "payment-service",
+     "title": "payment-service: DB connection pool usage",
+     "summary": "summary={\"max\": 1.0, \"min\": 0.1, \"last\": 1.0, \"unit\": \"ratio\", \"changed\": false} samples=[0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "error_logs",
+    "service": "payment-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "689d9194-0307-44bd-b480-4aba0c699442",
+     "kind": "log_sample",
+     "service": "payment-service",
+     "title": "payment-service: recent error/warning logs",
+     "summary": "timeout exceeded when trying to connect\ntimeout exceeded when trying to connect\ntimeout exceeded when trying to connect\ntimeout exceeded when trying to connect\ntimeout exceeded when trying to connect\ntimeout exceeded when trying to connect\ntimeout exceeded when trying to connect\ntimeout exceeded when trying to connect"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "error_traces",
+    "service": "payment-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "30f3e686-e3bb-498f-a946-a5d22b49400e",
+     "kind": "trace_sample",
+     "service": "payment-service",
+     "title": "payment-service: error trace POST /orders",
+     "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2031}"
+    },
+    {
+     "id": "b9f7cea5-8bb8-4073-9c6a-4eff102ec0e3",
+     "kind": "trace_sample",
+     "service": "payment-service",
+     "title": "payment-service: error trace POST /orders",
+     "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2017}"
+    },
+    {
+     "id": "281f8b59-bcc6-4c1f-a2b2-734a1b0c0c62",
+     "kind": "trace_sample",
+     "service": "payment-service",
+     "title": "payment-service: error trace POST /orders",
+     "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2040}"
+    },
+    {
+     "id": "fe71d9c8-b01b-4520-a98a-27f3d8b28886",
+     "kind": "trace_sample",
+     "service": "payment-service",
+     "title": "payment-service: error trace POST /orders",
+     "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2039}"
+    },
+    {
+     "id": "18d9208d-c22c-4796-b996-53707a8b0f6a",
+     "kind": "trace_sample",
+     "service": "payment-service",
+     "title": "payment-service: error trace POST /orders",
+     "summary": "{\"match\": \"error\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2177}"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "slow_traces",
+    "service": "payment-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "30f3e686-e3bb-498f-a946-a5d22b49400e",
+     "kind": "trace_sample",
+     "service": "payment-service",
+     "title": "payment-service: slow trace POST /orders",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2031}"
+    },
+    {
+     "id": "b9f7cea5-8bb8-4073-9c6a-4eff102ec0e3",
+     "kind": "trace_sample",
+     "service": "payment-service",
+     "title": "payment-service: slow trace POST /orders",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2017}"
+    },
+    {
+     "id": "18d9208d-c22c-4796-b996-53707a8b0f6a",
+     "kind": "trace_sample",
+     "service": "payment-service",
+     "title": "payment-service: slow trace POST /orders",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2177}"
+    },
+    {
+     "id": "fe71d9c8-b01b-4520-a98a-27f3d8b28886",
+     "kind": "trace_sample",
+     "service": "payment-service",
+     "title": "payment-service: slow trace POST /orders",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 2039}"
+    },
+    {
+     "id": "2c7c15f7-ea77-4bfc-9973-1832666b2846",
+     "kind": "trace_sample",
+     "service": "payment-service",
+     "title": "payment-service: slow trace POST /orders",
+     "summary": "{\"match\": \"slow\", \"root_service\": \"order-service\", \"root_name\": \"POST /orders\", \"duration_ms\": 973}"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "deploys",
+    "service": "payment-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "af345db3-b54f-4d64-a222-ded6b5958da4",
+     "kind": "deploy",
+     "service": "payment-service",
+     "title": "Deployed payment-service 1.0.0 \u2192 1.0.712",
+     "summary": "{\"at\": \"2026-12-19T02:57:49+00:00\", \"version\": \"1.0.712\", \"text\": \"Deployed payment-service 1.0.0 \\u2192 1.0.712\"}"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "dependency_calls",
+    "service": "payment-service",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": [
+    {
+     "id": "59e4edd6-68d1-4edc-be79-16e941a632fe",
+     "kind": "metric_window",
+     "service": "payment-service",
+     "title": "payment-service: calls to its dependencies",
+     "summary": "[{\"rps\": 1.1862, \"p95_s\": 0.2358, \"server\": \"payment-gateway-mock\"}]"
+    }
+   ]
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "user",
+    "metric": "error_ratio",
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "user",
+    "metric": "latency_p95",
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "user",
+    "metric": "throughput",
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "user",
+    "metric": "db_latency_p95",
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "user",
+    "metric": "upstream_failures",
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "metric_window",
+    "service": "user",
+    "metric": "db_pool_usage",
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "error_logs",
+    "service": "user",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "error_traces",
+    "service": "user",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "slow_traces",
+    "service": "user",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "deploys",
+    "service": "user",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": []
+  },
+  {
+   "query": {
+    "tool": "dependency_calls",
+    "service": "user",
+    "metric": null,
+    "reason": ""
+   },
+   "evidence": []
+  }
+ ]
+}
